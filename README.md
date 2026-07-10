@@ -36,6 +36,83 @@ npm install gradient-bro
 </script>
 ```
 
+## Framework Snippets
+
+### Plain JavaScript
+
+```js
+import { GradientBro } from "gradient-bro";
+import "gradient-bro/style.css";
+
+const picker = new GradientBro("#picker", {
+  mode: "gradient",
+  value: "linear-gradient(90deg, #ff4d6d 0%, #4d96ff 100%)",
+  onChange(value) {
+    document.querySelector(".preview").style.background = value;
+  }
+});
+```
+
+### React
+
+```jsx
+import { useEffect, useRef } from "react";
+import { GradientBro } from "gradient-bro";
+import "gradient-bro/style.css";
+
+export function ColorPicker() {
+  const containerRef = useRef(null);
+  const pickerRef = useRef(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    pickerRef.current = new GradientBro(containerRef.current, {
+      mode: "gradient",
+      value: "linear-gradient(90deg, #ff4d6d 0%, #4d96ff 100%)",
+      onChange(value) {
+        document.body.style.background = value;
+      }
+    });
+
+    return () => pickerRef.current?.destroy();
+  }, []);
+
+  return <div ref={containerRef} />;
+}
+```
+
+### Vue
+
+```vue
+<script setup>
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import { GradientBro } from "gradient-bro";
+import "gradient-bro/style.css";
+
+const container = ref(null);
+let picker;
+
+onMounted(() => {
+  picker = new GradientBro(container.value, {
+    mode: "gradient",
+    value: "linear-gradient(90deg, #ff4d6d 0%, #4d96ff 100%)",
+    onChange(value) {
+      document.body.style.background = value;
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  picker?.destroy();
+});
+</script>
+
+<template>
+  <div ref="container" />
+</template>
+```
+
 ## Gradient Editing
 
 In gradient mode, click an empty spot on the gradient rail to add a stop at that position. New stops are created with the interpolated color from the gradient at the click point.
