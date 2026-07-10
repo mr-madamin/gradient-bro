@@ -51,6 +51,7 @@ type Elements = {
   gradientPanel: HTMLDivElement;
   gradientRail: HTMLDivElement;
   stops: HTMLDivElement;
+  stopStatus: HTMLDivElement;
   angle: HTMLInputElement;
   addStop: HTMLButtonElement;
   removeStop: HTMLButtonElement;
@@ -191,6 +192,7 @@ export class GradientBro {
       <div class="${p}-swatches" aria-label="Color swatches"></div>
       <div class="${p}-gradient-panel">
         <div class="${p}-gradient-rail" aria-label="Gradient rail"><div class="${p}-gradient-stops"></div></div>
+        <div class="${p}-stop-status" aria-live="polite" aria-atomic="true"></div>
         <div class="${p}-gradient-tools">
           <label><span>Angle</span><input class="${p}-angle" type="number" min="0" max="360" value="90" aria-label="Gradient angle"></label>
           <button class="${p}-add-stop" type="button">Add stop</button>
@@ -218,6 +220,7 @@ export class GradientBro {
       gradientPanel: root.querySelector<HTMLDivElement>(`.${p}-gradient-panel`)!,
       gradientRail: root.querySelector<HTMLDivElement>(`.${p}-gradient-rail`)!,
       stops: root.querySelector<HTMLDivElement>(`.${p}-gradient-stops`)!,
+      stopStatus: root.querySelector<HTMLDivElement>(`.${p}-stop-status`)!,
       angle: root.querySelector<HTMLInputElement>(`.${p}-angle`)!,
       addStop: root.querySelector<HTMLButtonElement>(`.${p}-add-stop`)!,
       removeStop: root.querySelector<HTMLButtonElement>(`.${p}-remove-stop`)!,
@@ -287,6 +290,8 @@ export class GradientBro {
     this.elements.alpha.style.background = `linear-gradient(90deg, rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, 0), rgb(${this.color.r}, ${this.color.g}, ${this.color.b}))`;
     this.elements.sv.setAttribute("aria-valuetext", `saturation ${Math.round(hsva.s)}%, brightness ${Math.round(hsva.v)}%`);
     this.elements.gradientRail.style.background = gradientBackground(this.gradient);
+    this.elements.gradientRail.setAttribute("aria-label", this.getGradientRailLabel());
+    this.elements.stopStatus.textContent = this.getStopStatusText();
     this.renderStops();
     void hsl;
   }
@@ -299,18 +304,32 @@ export class GradientBro {
       button.className = `${this.options.classPrefix}-gradient-stop`;
       button.style.left = `${stop.position}%`;
       button.style.background = formatColor(stop.color, "css");
-      button.setAttribute("aria-label", `Gradient stop ${index + 1}`);
+      const isSelected = this.isStopSelected && index === this.selectedStop;
+      const selectionText = isSelected ? "selected" : "not selected";
+      button.setAttribute("aria-label", `Gradient stop ${index + 1}, ${selectionText}`);
       button.setAttribute("aria-valuemin", "0");
       button.setAttribute("aria-valuemax", "100");
       button.setAttribute("aria-valuenow", String(Math.round(stop.position)));
+      button.setAttribute("aria-valuetext", `${Math.round(stop.position)}%, ${selectionText}`);
       button.setAttribute("role", "slider");
-      if (this.isStopSelected && index === this.selectedStop) button.classList.add(`${this.options.classPrefix}-gradient-stop--active`);
-      if (this.isStopSelected && index === this.selectedStop && this.stopDeletePreview) button.classList.add(`${this.options.classPrefix}-gradient-stop--delete`);
+      if (isSelected) button.classList.add(`${this.options.classPrefix}-gradient-stop--active`);
+      if (isSelected && this.stopDeletePreview) button.classList.add(`${this.options.classPrefix}-gradient-stop--delete`);
       button.addEventListener("pointerdown", (event) => this.dragStop(event, index));
       button.addEventListener("click", () => this.selectStop(index));
       button.addEventListener("keydown", (event) => this.keyStop(event, index));
       this.elements.stops.append(button);
     });
+  }
+
+  private getGradientRailLabel(): string {
+    if (!this.isStopSelected) return "Gradient rail, no stop selected";
+    return `Gradient rail, stop ${this.selectedStop + 1} selected`;
+  }
+
+  private getStopStatusText(): string {
+    if (!this.isStopSelected) return "No gradient stop selected.";
+    const stop = this.gradient.stops[this.selectedStop];
+    return `Gradient stop ${this.selectedStop + 1} selected at ${Math.round(stop.position)}%.`;
   }
 
   private updateColor(partial: Partial<HsvaColor>): void {
