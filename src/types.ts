@@ -41,6 +41,7 @@ export interface GradientBroOptions {
   format?: ColorFormat;
   fields?: OutputField[];
   alpha?: boolean;
+  eyedropper?: boolean;
   swatches?: string[];
   classPrefix?: string;
   inline?: boolean;

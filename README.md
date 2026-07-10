@@ -130,6 +130,7 @@ new GradientBro(container, {
   format: "hex" | "rgb" | "hsl" | "css",
   fields: ["hex", "rgb", "hsl", "css"],
   alpha: true,
+  eyedropper: true,
   swatches: ["#ff4d6d", "#4d96ff"],
   classPrefix: "gb",
   inline: true,
@@ -144,7 +145,7 @@ Exports include `GradientBro`, `parseColor`, `parseGradient`, `formatColor`, and
 
 - `HEX`, `RGB`, `HSL`, and `CSS` fields each include a copy icon and can be shown or hidden with `fields`.
 - The `CSS` field contains the full current value, including `linear-gradient(...)` in gradient mode.
-- The `Eyedropper` button appears only when the current browser supports `window.EyeDropper`.
+- The `Eyedropper` button appears only when enabled and the current browser supports `window.EyeDropper`.
 
 ## Examples
 

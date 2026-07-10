@@ -114,6 +114,7 @@ export class GradientBro {
       format: options.format ?? "hex",
       fields: this.normalizeFields(options.fields),
       alpha: options.alpha ?? true,
+      eyedropper: options.eyedropper ?? true,
       swatches: options.swatches ?? DEFAULT_SWATCHES,
       classPrefix: options.classPrefix ?? "gb",
       inline: options.inline ?? true,
@@ -607,6 +608,7 @@ export class GradientBro {
   }
 
   private createEyedropperButton(parent: HTMLElement): HTMLButtonElement | undefined {
+    if (!this.options.eyedropper) return undefined;
     if (!("EyeDropper" in window)) return undefined;
     const button = document.createElement("button");
     button.type = "button";
