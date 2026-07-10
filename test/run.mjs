@@ -32,6 +32,44 @@ assert.deepEqual(pickerLike.gradient.stops[1].color, { r: 128, g: 128, b: 128, a
 assert.equal(formatGradient(pickerLike.gradient), "linear-gradient(90deg, #000000 0%, #808080 50%, #ffffff 100%)");
 assert.deepEqual(emittedEvents, ["change", "commit"]);
 
+const removePickerLike = Object.create(GradientBro.prototype);
+const removeEvents = [];
+Object.assign(removePickerLike, {
+  mode: "gradient",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #808080 50%, #ffffff 100%)"),
+  selectedStop: 1,
+  isStopSelected: true,
+  color: parseColor("#808080"),
+  sync() {},
+  emit(event) {
+    removeEvents.push(event);
+  }
+});
+removePickerLike.removeStop();
+assert.equal(removePickerLike.gradient.stops.length, 2);
+assert.equal(formatGradient(removePickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ffffff 100%)");
+assert.equal(removePickerLike.selectedStop, 1);
+assert.deepEqual(removePickerLike.color, parseColor("#ffffff"));
+assert.deepEqual(removeEvents, ["change", "commit"]);
+
+const minimumStopsPickerLike = Object.create(GradientBro.prototype);
+const minimumStopsEvents = [];
+Object.assign(minimumStopsPickerLike, {
+  mode: "gradient",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ffffff 100%)"),
+  selectedStop: 1,
+  isStopSelected: true,
+  color: parseColor("#ffffff"),
+  sync() {},
+  emit(event) {
+    minimumStopsEvents.push(event);
+  }
+});
+minimumStopsPickerLike.removeStop();
+assert.equal(minimumStopsPickerLike.gradient.stops.length, 2);
+assert.equal(formatGradient(minimumStopsPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ffffff 100%)");
+assert.deepEqual(minimumStopsEvents, []);
+
 assert.equal(typeof GradientBro, "function");
 assert.equal(existsSync("dist/index.js"), true);
 assert.equal(existsSync("dist/gradient-bro.umd.js"), true);
