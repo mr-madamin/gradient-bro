@@ -1,4 +1,5 @@
 export type ColorFormat = "hex" | "rgb" | "hsl" | "css";
+export type OutputField = "hex" | "rgb" | "hsl" | "css";
 export type PickerMode = "color" | "gradient";
 export type GradientBroEvent = "change" | "commit" | "open" | "close";
 
@@ -38,6 +39,7 @@ export interface GradientBroOptions {
   value?: string | RgbaColor | LinearGradient;
   mode?: PickerMode;
   format?: ColorFormat;
+  fields?: OutputField[];
   alpha?: boolean;
   swatches?: string[];
   classPrefix?: string;

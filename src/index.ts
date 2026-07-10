@@ -16,6 +16,7 @@ import type {
   GradientBroOptions,
   HsvaColor,
   LinearGradient,
+  OutputField,
   PickerMode,
   RgbaColor
 } from "./types";
@@ -31,9 +32,12 @@ export type {
   HslaColor,
   HsvaColor,
   LinearGradient,
+  OutputField,
   PickerMode,
   RgbaColor
 } from "./types";
+
+type FieldElements = Record<OutputField, HTMLInputElement | undefined>;
 
 type Elements = {
   root: HTMLDivElement;
@@ -42,10 +46,7 @@ type Elements = {
   hue: HTMLInputElement;
   alpha: HTMLInputElement;
   preview: HTMLDivElement;
-  hex: HTMLInputElement;
-  rgb: HTMLInputElement;
-  hsl: HTMLInputElement;
-  css: HTMLInputElement;
+  fields: FieldElements;
   copyButtons: NodeListOf<HTMLButtonElement>;
   swatches: HTMLDivElement;
   gradientPanel: HTMLDivElement;
@@ -74,6 +75,22 @@ const DEFAULT_SWATCHES = [
   "#f8fafc"
 ];
 const HUE_SLIDER_MAX = 359;
+const FIELD_ORDER: OutputField[] = ["hex", "rgb", "hsl", "css"];
+const DEFAULT_FIELDS: OutputField[] = [...FIELD_ORDER];
+
+const FIELD_LABELS: Record<OutputField, string> = {
+  hex: "HEX",
+  rgb: "RGB",
+  hsl: "HSL",
+  css: "CSS"
+};
+
+const FIELD_ARIA_LABELS: Record<OutputField, string> = {
+  hex: "Hex color",
+  rgb: "RGB color",
+  hsl: "HSL color",
+  css: "CSS color or gradient"
+};
 
 export class GradientBro {
   private container: HTMLElement;
@@ -95,6 +112,7 @@ export class GradientBro {
     this.options = {
       mode: options.mode ?? "color",
       format: options.format ?? "hex",
+      fields: this.normalizeFields(options.fields),
       alpha: options.alpha ?? true,
       swatches: options.swatches ?? DEFAULT_SWATCHES,
       classPrefix: options.classPrefix ?? "gb",
@@ -170,9 +188,26 @@ export class GradientBro {
     this.color = parseColor(value as string | RgbaColor);
   }
 
+  private normalizeFields(fields: GradientBroOptions["fields"]): OutputField[] {
+    if (!fields) return [...DEFAULT_FIELDS];
+    const uniqueFields = new Set<OutputField>();
+    fields.forEach((field) => {
+      if (FIELD_ORDER.includes(field)) uniqueFields.add(field);
+    });
+    return [...uniqueFields];
+  }
+
+  private renderField(field: OutputField): string {
+    const p = this.options.classPrefix;
+    const label = FIELD_LABELS[field];
+    const className = field === "css" ? ` class="${p}-css-field"` : "";
+    return `<label${className}><span>${label}</span><button class="${p}-copy" type="button" data-copy="${field}" aria-label="Copy ${label} code">${copyIcon()}</button><input class="${p}-${field}" aria-label="${FIELD_ARIA_LABELS[field]}"></label>`;
+  }
+
   private render(): Elements {
     const p = this.options.classPrefix;
     const root = el("div", `${p}-picker ${p}-picker--${this.options.inline ? "inline" : "popover"}`);
+    const fields = this.options.fields.map((field) => this.renderField(field)).join("");
     root.innerHTML = `
       <div class="${p}-top">
         <div class="${p}-sv" role="slider" aria-label="Saturation and brightness" tabindex="0">
@@ -182,12 +217,7 @@ export class GradientBro {
       </div>
       <label class="${p}-control"><span>Hue</span><input class="${p}-hue" type="range" min="0" max="${HUE_SLIDER_MAX}" value="0" aria-label="Hue"></label>
       <label class="${p}-control"><span>Alpha</span><input class="${p}-alpha" type="range" min="0" max="100" value="100" aria-label="Alpha"></label>
-      <div class="${p}-inputs">
-        <label><span>HEX</span><button class="${p}-copy" type="button" data-copy="hex" aria-label="Copy HEX code">${copyIcon()}</button><input class="${p}-hex" aria-label="Hex color"></label>
-        <label><span>RGB</span><button class="${p}-copy" type="button" data-copy="rgb" aria-label="Copy RGB code">${copyIcon()}</button><input class="${p}-rgb" aria-label="RGB color"></label>
-        <label><span>HSL</span><button class="${p}-copy" type="button" data-copy="hsl" aria-label="Copy HSL code">${copyIcon()}</button><input class="${p}-hsl" aria-label="HSL color"></label>
-        <label class="${p}-css-field"><span>CSS</span><button class="${p}-copy" type="button" data-copy="css" aria-label="Copy CSS code">${copyIcon()}</button><input class="${p}-css" aria-label="CSS color or gradient"></label>
-      </div>
+      <div class="${p}-inputs">${fields}</div>
       <div class="${p}-actions"></div>
       <div class="${p}-swatches" aria-label="Color swatches"></div>
       <div class="${p}-gradient-panel">
@@ -211,10 +241,12 @@ export class GradientBro {
       hue: root.querySelector<HTMLInputElement>(`.${p}-hue`)!,
       alpha: root.querySelector<HTMLInputElement>(`.${p}-alpha`)!,
       preview: root.querySelector<HTMLDivElement>(`.${p}-preview`)!,
-      hex: root.querySelector<HTMLInputElement>(`.${p}-hex`)!,
-      rgb: root.querySelector<HTMLInputElement>(`.${p}-rgb`)!,
-      hsl: root.querySelector<HTMLInputElement>(`.${p}-hsl`)!,
-      css: root.querySelector<HTMLInputElement>(`.${p}-css`)!,
+      fields: {
+        hex: root.querySelector<HTMLInputElement>(`.${p}-hex`) ?? undefined,
+        rgb: root.querySelector<HTMLInputElement>(`.${p}-rgb`) ?? undefined,
+        hsl: root.querySelector<HTMLInputElement>(`.${p}-hsl`) ?? undefined,
+        css: root.querySelector<HTMLInputElement>(`.${p}-css`) ?? undefined
+      },
       copyButtons: root.querySelectorAll<HTMLButtonElement>(`.${p}-copy`),
       swatches: root.querySelector<HTMLDivElement>(`.${p}-swatches`)!,
       gradientPanel: root.querySelector<HTMLDivElement>(`.${p}-gradient-panel`)!,
@@ -235,10 +267,7 @@ export class GradientBro {
     this.listen(this.elements.alpha, "change", () => this.emit("commit"));
     this.listen(this.elements.sv, "pointerdown", (event) => this.dragSv(event as PointerEvent));
     this.listen(this.elements.sv, "keydown", (event) => this.keySv(event as KeyboardEvent));
-    this.listen(this.elements.hex, "change", () => this.applyInput(this.elements.hex.value));
-    this.listen(this.elements.rgb, "change", () => this.applyInput(this.elements.rgb.value));
-    this.listen(this.elements.hsl, "change", () => this.applyInput(this.elements.hsl.value));
-    this.listen(this.elements.css, "change", () => this.applyInput(this.elements.css.value));
+    FIELD_ORDER.forEach((field) => this.bindField(field));
     this.elements.copyButtons.forEach((button) => {
       this.listen(button, "click", () => void this.copyValue(button));
     });
@@ -269,6 +298,12 @@ export class GradientBro {
     });
   }
 
+  private bindField(field: OutputField): void {
+    const input = this.elements.fields[field];
+    if (!input) return;
+    this.listen(input, "change", () => this.applyInput(input.value));
+  }
+
   private sync(): void {
     const p = this.options.classPrefix;
     const hsva = rgbaToHsva(this.color);
@@ -281,10 +316,10 @@ export class GradientBro {
     this.elements.hue.value = String(Math.round(hsva.h));
     this.elements.alpha.value = String(Math.round(this.color.a * 100));
     this.elements.preview.style.background = formatColor(this.color, "css");
-    this.elements.hex.value = formatColor(this.color, "hex");
-    this.elements.rgb.value = formatColor(this.color, "rgb");
-    this.elements.hsl.value = formatColor(this.color, "hsl");
-    this.elements.css.value = this.getValue();
+    if (this.elements.fields.hex) this.elements.fields.hex.value = formatColor(this.color, "hex");
+    if (this.elements.fields.rgb) this.elements.fields.rgb.value = formatColor(this.color, "rgb");
+    if (this.elements.fields.hsl) this.elements.fields.hsl.value = formatColor(this.color, "hsl");
+    if (this.elements.fields.css) this.elements.fields.css.value = this.getValue();
     this.elements.angle.value = String(Math.round(this.gradient.angle));
     this.elements.hue.style.setProperty("--gb-hue", String(hsva.h));
     this.elements.alpha.style.background = `linear-gradient(90deg, rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, 0), rgb(${this.color.r}, ${this.color.g}, ${this.color.b}))`;
@@ -528,8 +563,11 @@ export class GradientBro {
   }
 
   private async copyValue(button: HTMLButtonElement): Promise<void> {
-    const target = button.dataset.copy as "hex" | "rgb" | "hsl" | "css";
-    const value = this.elements[target].value;
+    const target = button.dataset.copy as OutputField | undefined;
+    if (!target) return;
+    const input = this.elements.fields[target];
+    if (!input) return;
+    const value = input.value;
     try {
       if (navigator.clipboard?.writeText) {
         try {

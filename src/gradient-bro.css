@@ -107,6 +107,10 @@
   margin-top: 12px;
 }
 
+.gb-inputs:empty {
+  display: none;
+}
+
 .gb-css-field {
   grid-column: 1 / -1;
 }
