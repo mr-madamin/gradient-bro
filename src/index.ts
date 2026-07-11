@@ -162,6 +162,26 @@ export class GradientBro {
     this.emit("change");
   }
 
+  setMode(mode: PickerMode): void {
+    if (!["color", "gradient"].includes(mode)) throw new Error(`Unsupported picker mode: ${mode}`);
+    if (mode === this.mode) return;
+    const previousMode = this.mode;
+    this.mode = mode;
+    if (mode === "gradient") {
+      this.selectedStop = clamp(this.selectedStop, 0, this.gradient.stops.length - 1);
+      this.isStopSelected = true;
+      if (previousMode === "color") {
+        const stops = [...this.gradient.stops];
+        stops[this.selectedStop] = { ...stops[this.selectedStop], color: this.color };
+        this.gradient = normalizeGradient({ ...this.gradient, stops });
+        this.selectedStop = this.findStopIndexByPosition(stops[this.selectedStop].position);
+      }
+      this.color = this.gradient.stops[this.selectedStop].color;
+    }
+    this.sync();
+    this.emit("change");
+  }
+
   destroy(): void {
     const shouldEmitClose = this.isOpen;
     this.cleanups.forEach((cleanup) => cleanup());

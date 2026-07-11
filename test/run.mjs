@@ -49,6 +49,29 @@ assert.equal(popoverPickerLike.elements.root.hidden, true);
 assert.equal(triggerAttributes.get("aria-expanded"), "false");
 assert.deepEqual(popoverEvents, ["open", "close"]);
 
+const modePickerLike = Object.create(GradientBro.prototype);
+const modeEvents = [];
+Object.assign(modePickerLike, {
+  options: { format: "hex" },
+  mode: "color",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ffffff 100%)"),
+  selectedStop: 0,
+  isStopSelected: true,
+  color: parseColor("#ff4d6d"),
+  sync() {},
+  emit(event) {
+    modeEvents.push(event);
+  }
+});
+modePickerLike.setMode("gradient");
+assert.equal(modePickerLike.mode, "gradient");
+assert.equal(modePickerLike.getValue(), "linear-gradient(90deg, #ff4d6d 0%, #ffffff 100%)");
+modePickerLike.setMode("color");
+assert.equal(modePickerLike.mode, "color");
+assert.equal(modePickerLike.getValue(), "#ff4d6d");
+modePickerLike.setMode("color");
+assert.deepEqual(modeEvents, ["change", "change"]);
+
 const gradient = parseGradient("linear-gradient(90deg, #000 0%, rgba(255, 255, 255, 0.5) 100%)");
 assert.equal(gradient.type, "linear");
 assert.equal(gradient.angle, 90);

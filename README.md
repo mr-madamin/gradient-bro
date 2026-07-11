@@ -139,6 +139,11 @@ new GradientBro(container, {
 });
 ```
 
+```ts
+picker.setMode("color");
+picker.setMode("gradient");
+```
+
 Exports include `GradientBro`, `parseColor`, `parseGradient`, `formatColor`, and `formatGradient`.
 
 ## Controls
