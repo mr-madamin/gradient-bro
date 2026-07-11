@@ -21,6 +21,34 @@ assert.equal(formatColor(hueMaxPickerLike.color, "hsl"), "hsl(359, 100%, 50%)");
 assert.notEqual(formatColor(hueMaxPickerLike.color, "hex"), "#ff0000");
 assert.deepEqual(hueMaxEvents, ["change"]);
 
+const popoverPickerLike = Object.create(GradientBro.prototype);
+const popoverEvents = [];
+const triggerAttributes = new Map([["aria-expanded", "false"]]);
+Object.assign(popoverPickerLike, {
+  options: { inline: false },
+  isOpen: false,
+  elements: {
+    root: { hidden: true },
+    trigger: {
+      setAttribute(name, value) {
+        triggerAttributes.set(name, value);
+      }
+    }
+  },
+  emit(event) {
+    popoverEvents.push(event);
+  }
+});
+popoverPickerLike.openPopover();
+assert.equal(popoverPickerLike.isOpen, true);
+assert.equal(popoverPickerLike.elements.root.hidden, false);
+assert.equal(triggerAttributes.get("aria-expanded"), "true");
+popoverPickerLike.closePopover();
+assert.equal(popoverPickerLike.isOpen, false);
+assert.equal(popoverPickerLike.elements.root.hidden, true);
+assert.equal(triggerAttributes.get("aria-expanded"), "false");
+assert.deepEqual(popoverEvents, ["open", "close"]);
+
 const gradient = parseGradient("linear-gradient(90deg, #000 0%, rgba(255, 255, 255, 0.5) 100%)");
 assert.equal(gradient.type, "linear");
 assert.equal(gradient.angle, 90);

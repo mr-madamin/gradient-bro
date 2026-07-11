@@ -18,6 +18,61 @@
   font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+.gb-popover {
+  position: relative;
+  display: inline-block;
+  font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.gb-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 0 10px;
+  color: var(--gb-text, #172033);
+  background: #ffffff;
+  border: 1px solid var(--gb-border, #d9dee8);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.1);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.gb-trigger:hover {
+  border-color: var(--gb-accent, #2563eb);
+}
+
+.gb-trigger:focus-visible {
+  outline: 2px solid var(--gb-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.gb-trigger-swatch {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 1px solid var(--gb-border, #d9dee8);
+  border-radius: 6px;
+}
+
+.gb-trigger-value {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-picker--popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+}
+
 .gb-picker *,
 .gb-picker *::before,
 .gb-picker *::after {

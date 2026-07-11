@@ -40,7 +40,11 @@ export type {
 type FieldElements = Record<OutputField, HTMLInputElement | undefined>;
 
 type Elements = {
+  mount: HTMLElement;
   root: HTMLDivElement;
+  trigger?: HTMLButtonElement;
+  triggerSwatch?: HTMLSpanElement;
+  triggerValue?: HTMLSpanElement;
   sv: HTMLDivElement;
   svHandle: HTMLDivElement;
   hue: HTMLInputElement;
@@ -104,6 +108,7 @@ export class GradientBro {
   private elements: Elements;
   private cleanups: Array<() => void> = [];
   private stopDeletePreview = false;
+  private isOpen: boolean;
 
   constructor(container: HTMLElement | string, options: GradientBroOptions = {}) {
     const target = typeof container === "string" ? document.querySelector<HTMLElement>(container) : container;
@@ -122,13 +127,14 @@ export class GradientBro {
       onCommit: options.onCommit
     };
     this.mode = this.options.mode;
+    this.isOpen = this.options.inline;
     this.color = parseColor("#ff4d6d");
     this.gradient = defaultGradient();
     this.applyInitialValue(options.value);
     this.elements = this.render();
     this.bind();
     this.sync();
-    this.emit("open");
+    if (this.isOpen) this.emit("open");
   }
 
   getValue(): string {
@@ -157,11 +163,12 @@ export class GradientBro {
   }
 
   destroy(): void {
+    const shouldEmitClose = this.isOpen;
     this.cleanups.forEach((cleanup) => cleanup());
     this.cleanups = [];
+    this.elements.mount.remove();
+    if (shouldEmitClose) this.emit("close");
     this.emitter.clear();
-    this.elements.root.remove();
-    this.emit("close");
   }
 
   on(event: GradientBroEvent, handler: GradientBroHandler): void {
@@ -207,8 +214,19 @@ export class GradientBro {
 
   private render(): Elements {
     const p = this.options.classPrefix;
+    const mount = this.options.inline ? undefined : el("div", `${p}-popover`);
+    const trigger = this.options.inline ? undefined : document.createElement("button");
     const root = el("div", `${p}-picker ${p}-picker--${this.options.inline ? "inline" : "popover"}`);
     const fields = this.options.fields.map((field) => this.renderField(field)).join("");
+    if (trigger) {
+      trigger.type = "button";
+      trigger.className = `${p}-trigger`;
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.setAttribute("aria-label", "Open color picker");
+      trigger.innerHTML = `<span class="${p}-trigger-swatch" aria-hidden="true"></span><span class="${p}-trigger-value"></span>`;
+    }
+    root.hidden = !this.options.inline;
     root.innerHTML = `
       <div class="${p}-top">
         <div class="${p}-sv" role="slider" aria-label="Saturation and brightness" tabindex="0">
@@ -231,12 +249,22 @@ export class GradientBro {
         </div>
       </div>
     `;
-    this.container.append(root);
+    const mountNode = mount ?? root;
+    if (mount) {
+      mount.append(trigger!, root);
+      this.container.append(mount);
+    } else {
+      this.container.append(root);
+    }
 
     const actions = root.querySelector<HTMLDivElement>(`.${p}-actions`)!;
     const eyedropper = this.createEyedropperButton(actions);
     return {
+      mount: mountNode,
       root,
+      trigger,
+      triggerSwatch: trigger?.querySelector<HTMLSpanElement>(`.${p}-trigger-swatch`) ?? undefined,
+      triggerValue: trigger?.querySelector<HTMLSpanElement>(`.${p}-trigger-value`) ?? undefined,
       sv: root.querySelector<HTMLDivElement>(`.${p}-sv`)!,
       svHandle: root.querySelector<HTMLDivElement>(`.${p}-sv-handle`)!,
       hue: root.querySelector<HTMLInputElement>(`.${p}-hue`)!,
@@ -266,6 +294,11 @@ export class GradientBro {
     this.listen(this.elements.alpha, "input", () => this.updateColor({ a: Number(this.elements.alpha.value) / 100 }));
     this.listen(this.elements.hue, "change", () => this.emit("commit"));
     this.listen(this.elements.alpha, "change", () => this.emit("commit"));
+    if (this.elements.trigger) {
+      this.listen(this.elements.trigger, "click", () => this.togglePopover());
+      this.listen(document, "pointerdown", (event) => this.closePopoverOnOutside(event as PointerEvent));
+      this.listen(document, "keydown", (event) => this.closePopoverOnEscape(event as KeyboardEvent));
+    }
     this.listen(this.elements.sv, "pointerdown", (event) => this.dragSv(event as PointerEvent));
     this.listen(this.elements.sv, "keydown", (event) => this.keySv(event as KeyboardEvent));
     FIELD_ORDER.forEach((field) => this.bindField(field));
@@ -305,6 +338,40 @@ export class GradientBro {
     this.listen(input, "change", () => this.applyInput(input.value));
   }
 
+  private togglePopover(): void {
+    if (this.isOpen) this.closePopover();
+    else this.openPopover();
+  }
+
+  private openPopover(): void {
+    if (this.options.inline || this.isOpen) return;
+    this.isOpen = true;
+    this.elements.root.hidden = false;
+    this.elements.trigger?.setAttribute("aria-expanded", "true");
+    this.emit("open");
+  }
+
+  private closePopover(): void {
+    if (this.options.inline || !this.isOpen) return;
+    this.isOpen = false;
+    this.elements.root.hidden = true;
+    this.elements.trigger?.setAttribute("aria-expanded", "false");
+    this.emit("close");
+  }
+
+  private closePopoverOnOutside(event: PointerEvent): void {
+    if (!this.isOpen) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (this.elements.root.contains(target) || this.elements.trigger?.contains(target)) return;
+    this.closePopover();
+  }
+
+  private closePopoverOnEscape(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    this.closePopover();
+  }
+
   private sync(): void {
     const p = this.options.classPrefix;
     const hsva = rgbaToHsva(this.color);
@@ -317,6 +384,9 @@ export class GradientBro {
     this.elements.hue.value = String(Math.round(hsva.h));
     this.elements.alpha.value = String(Math.round(this.color.a * 100));
     this.elements.preview.style.background = formatColor(this.color, "css");
+    if (this.elements.triggerSwatch) this.elements.triggerSwatch.style.background = this.getValue();
+    if (this.elements.triggerValue) this.elements.triggerValue.textContent = this.getValue();
+    if (this.elements.trigger) this.elements.trigger.setAttribute("aria-label", `Open color picker, current value ${this.getValue()}`);
     if (this.elements.fields.hex) this.elements.fields.hex.value = formatColor(this.color, "hex");
     if (this.elements.fields.rgb) this.elements.fields.rgb.value = formatColor(this.color, "rgb");
     if (this.elements.fields.hsl) this.elements.fields.hsl.value = formatColor(this.color, "hsl");
