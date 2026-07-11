@@ -6,6 +6,21 @@ assert.equal(formatColor(parseColor("#abc"), "hex"), "#aabbcc");
 assert.equal(formatColor(parseColor("rgba(255, 0, 128, 0.5)"), "rgb"), "rgba(255, 0, 128, 0.5)");
 assert.equal(formatColor(parseColor("hsl(210, 100%, 50%)"), "hex"), "#0080ff");
 
+const hueMaxPickerLike = Object.create(GradientBro.prototype);
+const hueMaxEvents = [];
+Object.assign(hueMaxPickerLike, {
+  mode: "color",
+  color: parseColor("#ff0000"),
+  sync() {},
+  emit(event) {
+    hueMaxEvents.push(event);
+  }
+});
+hueMaxPickerLike.updateColor({ h: 359 });
+assert.equal(formatColor(hueMaxPickerLike.color, "hsl"), "hsl(359, 100%, 50%)");
+assert.notEqual(formatColor(hueMaxPickerLike.color, "hex"), "#ff0000");
+assert.deepEqual(hueMaxEvents, ["change"]);
+
 const gradient = parseGradient("linear-gradient(90deg, #000 0%, rgba(255, 255, 255, 0.5) 100%)");
 assert.equal(gradient.type, "linear");
 assert.equal(gradient.angle, 90);
