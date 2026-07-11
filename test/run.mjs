@@ -70,6 +70,73 @@ assert.equal(minimumStopsPickerLike.gradient.stops.length, 2);
 assert.equal(formatGradient(minimumStopsPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ffffff 100%)");
 assert.deepEqual(minimumStopsEvents, []);
 
+const originalWindow = globalThis.window;
+const pointerListeners = new Map();
+globalThis.window = {
+  addEventListener(type, listener) {
+    pointerListeners.set(type, listener);
+  },
+  removeEventListener(type) {
+    pointerListeners.delete(type);
+  }
+};
+const dragMinimumStopsPickerLike = Object.create(GradientBro.prototype);
+const dragMinimumStopsEvents = [];
+const classNames = new Set();
+Object.assign(dragMinimumStopsPickerLike, {
+  options: { classPrefix: "gb" },
+  mode: "gradient",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ffffff 100%)"),
+  selectedStop: 1,
+  isStopSelected: true,
+  stopDeletePreview: false,
+  color: parseColor("#ffffff"),
+  elements: {
+    root: {
+      classList: {
+        add(name) {
+          classNames.add(name);
+        },
+        remove(name) {
+          classNames.delete(name);
+        },
+        toggle(name, force) {
+          if (force) classNames.add(name);
+          else classNames.delete(name);
+        }
+      }
+    },
+    stops: {
+      getBoundingClientRect() {
+        return { left: 0, width: 100 };
+      }
+    },
+    gradientRail: {
+      getBoundingClientRect() {
+        return { left: 0, right: 100, top: 0, bottom: 20 };
+      }
+    }
+  },
+  sync() {},
+  emit(event) {
+    dragMinimumStopsEvents.push(event);
+  }
+});
+dragMinimumStopsPickerLike.dragStop({
+  clientX: 100,
+  clientY: 10,
+  preventDefault() {},
+  stopPropagation() {}
+}, 1);
+pointerListeners.get("pointermove")({ clientX: 120, clientY: 40 });
+pointerListeners.get("pointerup")({ clientX: 120, clientY: 40 });
+assert.equal(dragMinimumStopsPickerLike.gradient.stops.length, 2);
+assert.equal(formatGradient(dragMinimumStopsPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ffffff 100%)");
+assert.equal(dragMinimumStopsPickerLike.stopDeletePreview, false);
+assert.equal(classNames.has("gb-picker--delete-stop"), false);
+assert.deepEqual(dragMinimumStopsEvents, ["change", "commit"]);
+globalThis.window = originalWindow;
+
 assert.equal(typeof GradientBro, "function");
 assert.equal(existsSync("dist/index.js"), true);
 assert.equal(existsSync("dist/gradient-bro.umd.js"), true);
