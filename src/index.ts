@@ -356,7 +356,9 @@ export class GradientBro {
   private bindField(field: OutputField): void {
     const input = this.elements.fields[field];
     if (!input) return;
-    this.listen(input, "change", () => this.applyInput(input.value));
+    // The CSS field holds the whole value (color or gradient); the others edit only the active color.
+    const apply = field === "css" ? () => this.applyInput(input.value) : () => this.applyColorInput(input.value);
+    this.listen(input, "change", apply);
   }
 
   private togglePopover(): void {
@@ -672,6 +674,20 @@ export class GradientBro {
     } catch {
       this.sync();
     }
+  }
+
+  /** Applies a color typed into the HEX/RGB/HSL fields without leaving gradient mode. */
+  private applyColorInput(value: string): void {
+    let color: RgbaColor;
+    try {
+      color = parseColor(value);
+    } catch {
+      this.sync();
+      return;
+    }
+    this.setActiveColor(color);
+    this.emit("change");
+    this.emit("commit");
   }
 
   private async copyValue(button: HTMLButtonElement): Promise<void> {
