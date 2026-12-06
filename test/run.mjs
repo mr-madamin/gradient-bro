@@ -11,6 +11,7 @@ const hueMaxEvents = [];
 Object.assign(hueMaxPickerLike, {
   mode: "color",
   color: parseColor("#ff0000"),
+  hsva: { h: 0, s: 100, v: 100, a: 1 },
   sync() {},
   emit(event) {
     hueMaxEvents.push(event);
@@ -20,6 +21,35 @@ hueMaxPickerLike.updateColor({ h: 359 });
 assert.equal(formatColor(hueMaxPickerLike.color, "hsl"), "hsl(359, 100%, 50%)");
 assert.notEqual(formatColor(hueMaxPickerLike.color, "hex"), "#ff0000");
 assert.deepEqual(hueMaxEvents, ["change"]);
+
+// Hue and saturation survive colors where RGB can't express them (black, white, grey).
+const huePreservePickerLike = Object.create(GradientBro.prototype);
+Object.assign(huePreservePickerLike, {
+  options: { format: "hex" },
+  mode: "color",
+  color: parseColor("#00aaff"),
+  hsva: { h: 200, s: 100, v: 100, a: 1 },
+  sync() {},
+  emit() {}
+});
+huePreservePickerLike.updateColor({ v: 0 });
+assert.equal(formatColor(huePreservePickerLike.color, "hex"), "#000000");
+assert.equal(huePreservePickerLike.hsva.h, 200);
+assert.equal(huePreservePickerLike.hsva.s, 100);
+huePreservePickerLike.updateColor({ v: 100 });
+assert.equal(formatColor(huePreservePickerLike.color, "hex"), "#00aaff");
+huePreservePickerLike.updateColor({ s: 0 });
+assert.equal(formatColor(huePreservePickerLike.color, "hex"), "#ffffff");
+assert.equal(huePreservePickerLike.hsva.h, 200);
+huePreservePickerLike.updateColor({ v: 0 });
+huePreservePickerLike.updateColor({ h: 120 });
+assert.equal(huePreservePickerLike.hsva.h, 120, "hue slider must move while the color is black");
+huePreservePickerLike.setValue("#808080");
+assert.equal(huePreservePickerLike.hsva.h, 120, "a grey value set from outside keeps the current hue");
+assert.equal(huePreservePickerLike.hsva.v, 50.196);
+huePreservePickerLike.setValue("#ff0000");
+assert.equal(huePreservePickerLike.hsva.h, 0);
+assert.equal(huePreservePickerLike.hsva.s, 100);
 
 const popoverPickerLike = Object.create(GradientBro.prototype);
 const popoverEvents = [];
@@ -58,6 +88,7 @@ Object.assign(modePickerLike, {
   selectedStop: 0,
   isStopSelected: true,
   color: parseColor("#ff4d6d"),
+  hsva: { h: 349.2134831460674, s: 69.804, v: 100, a: 1 },
   sync() {},
   emit(event) {
     modeEvents.push(event);
@@ -86,6 +117,7 @@ Object.assign(pickerLike, {
   selectedStop: 0,
   isStopSelected: true,
   color: parseColor("#000000"),
+  hsva: { h: 0, s: 0, v: 0, a: 1 },
   sync() {},
   emit(event) {
     emittedEvents.push(event);
@@ -106,6 +138,7 @@ Object.assign(removePickerLike, {
   selectedStop: 1,
   isStopSelected: true,
   color: parseColor("#808080"),
+  hsva: { h: 0, s: 0, v: 50.196, a: 1 },
   sync() {},
   emit(event) {
     removeEvents.push(event);
@@ -126,6 +159,7 @@ Object.assign(minimumStopsPickerLike, {
   selectedStop: 1,
   isStopSelected: true,
   color: parseColor("#ffffff"),
+  hsva: { h: 0, s: 0, v: 100, a: 1 },
   sync() {},
   emit(event) {
     minimumStopsEvents.push(event);
@@ -157,6 +191,7 @@ Object.assign(dragMinimumStopsPickerLike, {
   isStopSelected: true,
   stopDeletePreview: false,
   color: parseColor("#ffffff"),
+  hsva: { h: 0, s: 0, v: 100, a: 1 },
   elements: {
     root: {
       classList: {
