@@ -3,9 +3,7 @@ import {
   formatColor,
   hsvaToRgba,
   parseColor,
-  rgbaToHsla,
-  rgbaToHsva,
-  type normalizeHue
+  rgbaToHsva
 } from "./color";
 import { defaultGradient, formatGradient, gradientBackground, normalizeGradient, parseGradient } from "./gradient";
 import { Emitter } from "./events";
@@ -101,6 +99,8 @@ export class GradientBro {
   private options: Required<Omit<GradientBroOptions, "value" | "onChange" | "onCommit">> & Pick<GradientBroOptions, "onChange" | "onCommit">;
   private emitter = new Emitter();
   private color: RgbaColor;
+  /** Source of truth for the SV area and hue slider; keeps hue/saturation when the color is grey or black. */
+  private hsva: HsvaColor;
   private gradient: LinearGradient;
   private selectedStop = 0;
   private isStopSelected = true;
@@ -129,6 +129,7 @@ export class GradientBro {
     this.mode = this.options.mode;
     this.isOpen = this.options.inline;
     this.color = parseColor("#ff4d6d");
+    this.hsva = rgbaToHsva(this.color);
     this.gradient = defaultGradient();
     this.applyInitialValue(options.value);
     this.elements = this.render();
@@ -147,16 +148,16 @@ export class GradientBro {
       this.gradient = parseGradient(value);
       this.selectedStop = 0;
       this.isStopSelected = true;
-      this.color = this.gradient.stops[0].color;
+      this.setColor(this.gradient.stops[0].color);
     } else if (typeof value === "object" && "stops" in value) {
       this.mode = "gradient";
       this.gradient = normalizeGradient(value);
       this.selectedStop = 0;
       this.isStopSelected = true;
-      this.color = this.gradient.stops[0].color;
+      this.setColor(this.gradient.stops[0].color);
     } else {
       this.mode = "color";
-      this.color = parseColor(value as string | RgbaColor);
+      this.setColor(parseColor(value as string | RgbaColor));
     }
     this.sync();
     this.emit("change");
@@ -176,7 +177,7 @@ export class GradientBro {
         this.gradient = normalizeGradient({ ...this.gradient, stops });
         this.selectedStop = this.findStopIndexByPosition(stops[this.selectedStop].position);
       }
-      this.color = this.gradient.stops[this.selectedStop].color;
+      this.setColor(this.gradient.stops[this.selectedStop].color);
     }
     this.sync();
     this.emit("change");
@@ -204,16 +205,16 @@ export class GradientBro {
     if (typeof value === "string" && value.trim().toLowerCase().startsWith("linear-gradient")) {
       this.mode = "gradient";
       this.gradient = parseGradient(value);
-      this.color = this.gradient.stops[0].color;
+      this.setColor(this.gradient.stops[0].color);
       return;
     }
     if (typeof value === "object" && "stops" in value) {
       this.mode = "gradient";
       this.gradient = normalizeGradient(value);
-      this.color = this.gradient.stops[0].color;
+      this.setColor(this.gradient.stops[0].color);
       return;
     }
-    this.color = parseColor(value as string | RgbaColor);
+    this.setColor(parseColor(value as string | RgbaColor));
   }
 
   private normalizeFields(fields: GradientBroOptions["fields"]): OutputField[] {
@@ -394,8 +395,7 @@ export class GradientBro {
 
   private sync(): void {
     const p = this.options.classPrefix;
-    const hsva = rgbaToHsva(this.color);
-    const hsl = rgbaToHsla(this.color);
+    const hsva = this.hsva;
     this.elements.root.classList.toggle(`${p}-picker--gradient`, this.mode === "gradient");
     this.elements.gradientPanel.hidden = this.mode !== "gradient";
     this.elements.sv.style.backgroundColor = `hsl(${hsva.h}, 100%, 50%)`;
@@ -419,7 +419,6 @@ export class GradientBro {
     this.elements.gradientRail.setAttribute("aria-label", this.getGradientRailLabel());
     this.elements.stopStatus.textContent = this.getStopStatusText();
     this.renderStops();
-    void hsl;
   }
 
   private renderStops(): void {
@@ -459,13 +458,35 @@ export class GradientBro {
   }
 
   private updateColor(partial: Partial<HsvaColor>): void {
-    const current = rgbaToHsva(this.color);
-    this.setActiveColor(hsvaToRgba({ ...current, ...partial }));
+    const next = { ...this.hsva, ...partial };
+    const hsva: HsvaColor = {
+      h: clamp(next.h, 0, 360),
+      s: clamp(next.s, 0, 100),
+      v: clamp(next.v, 0, 100),
+      a: clamp(next.a, 0, 1)
+    };
+    this.setActiveColor(hsvaToRgba(hsva), hsva);
     this.emit("change");
   }
 
-  private setActiveColor(color: RgbaColor): void {
+  /**
+   * Updates the current color. When `hsva` is omitted it is derived from `color`,
+   * keeping the previous hue (and saturation) where RGB can't express them.
+   */
+  private setColor(color: RgbaColor, hsva: HsvaColor = this.hsvaFrom(color)): void {
     this.color = color;
+    this.hsva = hsva;
+  }
+
+  private hsvaFrom(color: RgbaColor): HsvaColor {
+    const next = rgbaToHsva(color);
+    if (next.v === 0) return { ...next, h: this.hsva.h, s: this.hsva.s };
+    if (next.s === 0) return { ...next, h: this.hsva.h };
+    return next;
+  }
+
+  private setActiveColor(color: RgbaColor, hsva?: HsvaColor): void {
+    this.setColor(color, hsva);
     if (this.mode === "gradient" && this.isStopSelected) {
       const stops = [...this.gradient.stops];
       const position = stops[this.selectedStop]?.position ?? 0;
@@ -480,7 +501,7 @@ export class GradientBro {
     this.mode = "gradient";
     this.selectedStop = clamp(index, 0, this.gradient.stops.length - 1);
     this.isStopSelected = true;
-    this.color = this.gradient.stops[this.selectedStop].color;
+    this.setColor(this.gradient.stops[this.selectedStop].color);
     this.sync();
   }
 
@@ -493,7 +514,7 @@ export class GradientBro {
     });
     this.selectedStop = this.findStopIndexByPosition(position);
     this.isStopSelected = true;
-    this.color = this.gradient.stops[this.selectedStop].color;
+    this.setColor(this.gradient.stops[this.selectedStop].color);
     this.sync();
     this.emit("change");
     this.emit("commit");
@@ -507,7 +528,7 @@ export class GradientBro {
     this.gradient = normalizeGradient({ ...this.gradient, stops: [...this.gradient.stops, { color: this.getGradientColorAt(position), position }] });
     this.selectedStop = this.findStopIndexByPosition(position);
     this.isStopSelected = true;
-    this.color = this.gradient.stops[this.selectedStop].color;
+    this.setColor(this.gradient.stops[this.selectedStop].color);
     this.sync();
     this.emit("change");
     this.emit("commit");
@@ -519,7 +540,7 @@ export class GradientBro {
     this.gradient = normalizeGradient({ ...this.gradient, stops });
     this.selectedStop = clamp(this.selectedStop, 0, this.gradient.stops.length - 1);
     this.isStopSelected = true;
-    this.color = this.gradient.stops[this.selectedStop].color;
+    this.setColor(this.gradient.stops[this.selectedStop].color);
     this.sync();
     this.emit("change");
     this.emit("commit");
@@ -615,7 +636,7 @@ export class GradientBro {
   }
 
   private keySv(event: KeyboardEvent): void {
-    const current = rgbaToHsva(this.color);
+    const current = this.hsva;
     const step = event.shiftKey ? 10 : 1;
     if (event.key === "ArrowRight") this.updateColor({ s: current.s + step });
     else if (event.key === "ArrowLeft") this.updateColor({ s: current.s - step });
