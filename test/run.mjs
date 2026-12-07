@@ -103,6 +103,42 @@ assert.equal(modePickerLike.getValue(), "#ff4d6d");
 modePickerLike.setMode("color");
 assert.deepEqual(modeEvents, ["change", "change"]);
 
+// HEX/RGB/HSL fields edit the selected stop in gradient mode instead of switching to color mode.
+const fieldPickerLike = Object.create(GradientBro.prototype);
+const fieldEvents = [];
+let fieldSyncs = 0;
+Object.assign(fieldPickerLike, {
+  options: { format: "hex" },
+  mode: "gradient",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #808080 50%, #ffffff 100%)"),
+  selectedStop: 1,
+  isStopSelected: true,
+  color: parseColor("#808080"),
+  hsva: { h: 0, s: 0, v: 50.196, a: 1 },
+  sync() {
+    fieldSyncs += 1;
+  },
+  emit(event) {
+    fieldEvents.push(event);
+  }
+});
+fieldPickerLike.applyColorInput("#00ff00");
+assert.equal(fieldPickerLike.mode, "gradient");
+assert.equal(fieldPickerLike.getValue(), "linear-gradient(90deg, #000000 0%, #00ff00 50%, #ffffff 100%)");
+assert.equal(fieldPickerLike.selectedStop, 1);
+assert.deepEqual(fieldEvents, ["change", "commit"]);
+fieldPickerLike.applyColorInput("hsl(240, 100%, 50%)");
+assert.equal(fieldPickerLike.getValue(), "linear-gradient(90deg, #000000 0%, #0000ff 50%, #ffffff 100%)");
+fieldEvents.length = 0;
+const syncsBeforeInvalid = fieldSyncs;
+fieldPickerLike.applyColorInput("not a color");
+assert.equal(fieldPickerLike.getValue(), "linear-gradient(90deg, #000000 0%, #0000ff 50%, #ffffff 100%)");
+assert.deepEqual(fieldEvents, [], "invalid input emits nothing");
+assert.equal(fieldSyncs, syncsBeforeInvalid + 1, "invalid input re-syncs the fields to the current value");
+fieldPickerLike.mode = "color";
+fieldPickerLike.applyColorInput("rgb(255, 0, 0)");
+assert.equal(fieldPickerLike.getValue(), "#ff0000");
+
 const gradient = parseGradient("linear-gradient(90deg, #000 0%, rgba(255, 255, 255, 0.5) 100%)");
 assert.equal(gradient.type, "linear");
 assert.equal(gradient.angle, 90);
