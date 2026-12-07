@@ -175,6 +175,20 @@ assert.equal(gradient.angle, 90);
 assert.equal(gradient.stops.length, 2);
 assert.equal(formatGradient(gradient), "linear-gradient(90deg, #000000 0%, rgba(255, 255, 255, 0.5) 100%)");
 
+// Gradient angles wrap like CSS and accept every angle unit.
+const angleOf = (value) => parseGradient(`linear-gradient(${value}, #000, #fff)`).angle;
+assert.equal(angleOf("-45deg"), 315);
+assert.equal(angleOf("450deg"), 90);
+assert.equal(angleOf("360deg"), 0);
+assert.equal(angleOf("0.25turn"), 90);
+assert.equal(angleOf("100grad"), 90);
+assert.equal(Math.round(angleOf("3.14159265rad")), 180);
+assert.equal(angleOf("to left"), 270);
+assert.equal(formatGradient(parseGradient("linear-gradient(-90deg, #000 0%, #fff 100%)")), "linear-gradient(270deg, #000000 0%, #ffffff 100%)");
+assert.equal(formatGradient({ type: "linear", angle: -45, stops: gradient.stops }), "linear-gradient(315deg, #000000 0%, rgba(255, 255, 255, 0.5) 100%)");
+assert.throws(() => parseGradient("linear-gradient(abcdeg, #000, #fff)"), Error);
+assert.throws(() => formatGradient({ type: "linear", angle: Number.NaN, stops: gradient.stops }), Error);
+
 const pickerLike = Object.create(GradientBro.prototype);
 const emittedEvents = [];
 Object.assign(pickerLike, {
