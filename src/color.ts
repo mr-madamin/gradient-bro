@@ -3,6 +3,7 @@ import type { ColorFormat, HslaColor, HsvaColor, RgbaColor } from "./types";
 const HEX_RE = /^#?([0-9a-f]{3,8})$/i;
 const RGB_RE = /^rgba?\((.+)\)$/i;
 const HSL_RE = /^hsla?\((.+)\)$/i;
+const NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -23,7 +24,13 @@ export function normalizeColor(color: Partial<RgbaColor>): RgbaColor {
 }
 
 export function parseColor(value: string | RgbaColor): RgbaColor {
-  if (typeof value !== "string") return normalizeColor(value);
+  if (typeof value !== "string") {
+    const channels = [value.r, value.g, value.b, value.a ?? 1];
+    if (!channels.every((channel) => typeof channel === "number" && Number.isFinite(channel))) {
+      throw new Error(`Invalid color object: ${JSON.stringify(value)}`);
+    }
+    return normalizeColor(value);
+  }
   const input = value.trim();
   const hex = input.match(HEX_RE);
   if (hex) return parseHex(hex[1]);
@@ -50,7 +57,7 @@ function parseHex(hex: string): RgbaColor {
 
 function parseRgb(body: string): RgbaColor {
   const parts = splitChannels(body);
-  if (parts.length < 3) throw new Error(`Invalid rgb color: ${body}`);
+  if (parts.length < 3 || parts.length > 4) throw new Error(`Invalid rgb color: ${body}`);
   return normalizeColor({
     r: parseRgbChannel(parts[0]),
     g: parseRgbChannel(parts[1]),
@@ -61,9 +68,9 @@ function parseRgb(body: string): RgbaColor {
 
 function parseHsl(body: string): HslaColor {
   const parts = splitChannels(body);
-  if (parts.length < 3) throw new Error(`Invalid hsl color: ${body}`);
+  if (parts.length < 3 || parts.length > 4) throw new Error(`Invalid hsl color: ${body}`);
   return {
-    h: normalizeHue(parseFloat(parts[0])),
+    h: normalizeHue(parseHue(parts[0])),
     s: parsePercent(parts[1]),
     l: parsePercent(parts[2]),
     a: parts[3] === undefined ? 1 : parseAlpha(parts[3])
@@ -78,18 +85,33 @@ function splitChannels(body: string): string[] {
     .filter(Boolean);
 }
 
+/** Parses a whole CSS number (no trailing junk), e.g. "12", "-0.5", ".5", "1e2". */
+function parseNumber(part: string): number {
+  if (!NUMBER_RE.test(part)) throw new Error(`Invalid number: ${part}`);
+  return Number(part);
+}
+
 function parseRgbChannel(part: string): number {
-  if (part.endsWith("%")) return clamp((parseFloat(part) / 100) * 255, 0, 255);
-  return clamp(parseFloat(part), 0, 255);
+  if (part.endsWith("%")) return clamp((parseNumber(part.slice(0, -1)) / 100) * 255, 0, 255);
+  return clamp(parseNumber(part), 0, 255);
 }
 
 function parseAlpha(part: string): number {
-  if (part.endsWith("%")) return clamp(parseFloat(part) / 100, 0, 1);
-  return clamp(parseFloat(part), 0, 1);
+  if (part.endsWith("%")) return clamp(parseNumber(part.slice(0, -1)) / 100, 0, 1);
+  return clamp(parseNumber(part), 0, 1);
 }
 
+/** Saturation/lightness; the `%` is optional for leniency. */
 function parsePercent(part: string): number {
-  return clamp(parseFloat(part), 0, 100);
+  return clamp(parseNumber(part.endsWith("%") ? part.slice(0, -1) : part), 0, 100);
+}
+
+const HUE_UNITS: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+
+/** Hue in degrees; accepts a bare number or a deg/grad/rad/turn unit. */
+function parseHue(part: string): number {
+  const match = part.match(/^(.*?)(deg|grad|rad|turn)?$/i)!;
+  return parseNumber(match[1]) * HUE_UNITS[(match[2] ?? "deg").toLowerCase()];
 }
 
 export function normalizeHue(hue: number): number {

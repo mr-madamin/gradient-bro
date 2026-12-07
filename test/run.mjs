@@ -6,6 +6,36 @@ assert.equal(formatColor(parseColor("#abc"), "hex"), "#aabbcc");
 assert.equal(formatColor(parseColor("rgba(255, 0, 128, 0.5)"), "rgb"), "rgba(255, 0, 128, 0.5)");
 assert.equal(formatColor(parseColor("hsl(210, 100%, 50%)"), "hex"), "#0080ff");
 
+// Valid syntaxes still parse.
+assert.equal(formatColor(parseColor("rgb(100% 0% 50% / 50%)"), "rgb"), "rgba(255, 0, 128, 0.5)");
+assert.equal(formatColor(parseColor("rgb(.5e3, -1, 1.5)"), "rgb"), "rgb(255, 0, 2)");
+assert.equal(formatColor(parseColor("hsl(210deg 100% 50%)"), "hex"), "#0080ff");
+assert.equal(formatColor(parseColor("hsl(0.5turn, 100%, 50%)"), "hex"), "#00ffff");
+assert.equal(formatColor(parseColor("hsl(200grad, 100%, 50%)"), "hex"), "#00ffff");
+assert.equal(formatColor(parseColor("hsl(3.14159265rad, 100%, 50%)"), "hex"), "#00ffff");
+assert.equal(formatColor(parseColor("hsla(210, 100, 50, .25)"), "rgb"), "rgba(0, 128, 255, 0.25)");
+assert.deepEqual(parseColor({ r: 1, g: 2, b: 3 }), { r: 1, g: 2, b: 3, a: 1 });
+
+// Malformed channels are rejected instead of producing NaN.
+for (const invalid of [
+  "rgb(foo, bar, baz)",
+  "rgb(12abc, 0, 0)",
+  "rgb(1, 2)",
+  "rgb(1, 2, 3, 4, 5)",
+  "rgb(1, 2, 3, x)",
+  "rgb(1, 2, 3, 50%%)",
+  "rgb(1.2.3, 0, 0)",
+  "hsl(abc, 100%, 50%)",
+  "hsl(10px, 100%, 50%)",
+  "hsl(10, nope, 50%)",
+  "#12345",
+  "nope"
+]) {
+  assert.throws(() => parseColor(invalid), Error, `expected "${invalid}" to be rejected`);
+}
+assert.throws(() => parseColor({ r: Number.NaN, g: 0, b: 0, a: 1 }), Error);
+assert.throws(() => parseColor({ r: "1", g: 0, b: 0, a: 1 }), Error);
+
 const hueMaxPickerLike = Object.create(GradientBro.prototype);
 const hueMaxEvents = [];
 Object.assign(hueMaxPickerLike, {
