@@ -70,7 +70,7 @@ function parseHsl(body: string): HslaColor {
   const parts = splitChannels(body);
   if (parts.length < 3 || parts.length > 4) throw new Error(`Invalid hsl color: ${body}`);
   return {
-    h: normalizeHue(parseHue(parts[0])),
+    h: normalizeHue(parseAngle(parts[0])),
     s: parsePercent(parts[1]),
     l: parsePercent(parts[2]),
     a: parts[3] === undefined ? 1 : parseAlpha(parts[3])
@@ -108,8 +108,8 @@ function parsePercent(part: string): number {
 
 const HUE_UNITS: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
-/** Hue in degrees; accepts a bare number or a deg/grad/rad/turn unit. */
-function parseHue(part: string): number {
+/** Angle in degrees (not wrapped); accepts a bare number or a deg/grad/rad/turn unit. */
+export function parseAngle(part: string): number {
   const match = part.match(/^(.*?)(deg|grad|rad|turn)?$/i)!;
   return parseNumber(match[1]) * HUE_UNITS[(match[2] ?? "deg").toLowerCase()];
 }

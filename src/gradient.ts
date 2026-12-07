@@ -1,7 +1,8 @@
-import { clamp, formatColor, parseColor, round } from "./color";
+import { clamp, formatColor, normalizeHue, parseAngle, parseColor, round } from "./color";
 import type { LinearGradient } from "./types";
 
 const LINEAR_RE = /^linear-gradient\((.*)\)$/i;
+const ANGLE_UNIT_RE = /(?:deg|grad|rad|turn)$/i;
 
 export function defaultGradient(): LinearGradient {
   return {
@@ -20,8 +21,8 @@ export function parseGradient(value: string | LinearGradient): LinearGradient {
   if (!match) throw new Error(`Only linear-gradient values are supported: ${value}`);
   const parts = splitTopLevel(match[1]);
   let angle = 180;
-  if (parts[0] && /deg$/i.test(parts[0].trim())) {
-    angle = parseFloat(parts.shift() ?? "180");
+  if (parts[0] && ANGLE_UNIT_RE.test(parts[0])) {
+    angle = parseAngle(parts.shift()!);
   } else if (parts[0] && /^to\s+/i.test(parts[0].trim())) {
     angle = directionToAngle(parts.shift() ?? "");
   }
@@ -47,7 +48,9 @@ export function normalizeGradient(gradient: LinearGradient): LinearGradient {
   while (stops.length < 2) {
     stops.push({ color: parseColor(stops[0]?.color ?? "#000"), position: stops.length ? 100 : 0 });
   }
-  return { type: "linear", angle: clamp(gradient.angle, 0, 360), stops };
+  if (!Number.isFinite(gradient.angle)) throw new Error(`Invalid gradient angle: ${gradient.angle}`);
+  // Angles wrap like CSS: -45deg === 315deg, 450deg === 90deg.
+  return { type: "linear", angle: normalizeHue(gradient.angle), stops };
 }
 
 export function gradientBackground(gradient: LinearGradient): string {

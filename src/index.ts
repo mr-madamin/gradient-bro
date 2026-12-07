@@ -264,7 +264,7 @@ export class GradientBro {
         <div class="${p}-gradient-rail" aria-label="Gradient rail"><div class="${p}-gradient-stops"></div></div>
         <div class="${p}-stop-status" aria-live="polite" aria-atomic="true"></div>
         <div class="${p}-gradient-tools">
-          <label><span>Angle</span><input class="${p}-angle" type="number" min="0" max="360" value="90" aria-label="Gradient angle"></label>
+          <label><span>Angle</span><input class="${p}-angle" type="number" value="90" aria-label="Gradient angle"></label>
           <button class="${p}-add-stop" type="button">Add stop</button>
           <button class="${p}-remove-stop" type="button">Remove stop</button>
         </div>
@@ -331,8 +331,13 @@ export class GradientBro {
     this.listen(this.elements.removeStop, "pointerdown", (event) => event.stopPropagation());
     this.listen(this.elements.removeStop, "click", () => this.removeStop());
     this.listen(this.elements.angle, "change", () => {
+      const angle = this.elements.angle.valueAsNumber; // NaN when empty or not a number
+      if (!Number.isFinite(angle)) {
+        this.sync();
+        return;
+      }
       this.mode = "gradient";
-      this.gradient = normalizeGradient({ ...this.gradient, angle: Number(this.elements.angle.value) });
+      this.gradient = normalizeGradient({ ...this.gradient, angle });
       this.sync();
       this.emit("change");
       this.emit("commit");
