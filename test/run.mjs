@@ -210,6 +210,62 @@ assert.deepEqual(pickerLike.gradient.stops[1].color, { r: 128, g: 128, b: 128, a
 assert.equal(formatGradient(pickerLike.gradient), "linear-gradient(90deg, #000000 0%, #808080 50%, #ffffff 100%)");
 assert.deepEqual(emittedEvents, ["change", "commit"]);
 
+// Moving a stop with the keyboard keeps the same stop selected when it passes or ties a neighbour.
+const keyEvent = (key, shiftKey = false) => ({ key, shiftKey, preventDefault() {} });
+const keyPickerLike = Object.create(GradientBro.prototype);
+const keyEvents = [];
+Object.assign(keyPickerLike, {
+  mode: "gradient",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #808080 50%, #ff0000 52%, #ffffff 100%)"),
+  selectedStop: 1,
+  isStopSelected: true,
+  color: parseColor("#808080"),
+  hsva: { h: 0, s: 0, v: 50.196, a: 1 },
+  sync() {},
+  emit(event) {
+    keyEvents.push(event);
+  }
+});
+const selectedHex = (picker) => formatColor(picker.gradient.stops[picker.selectedStop].color, "hex");
+keyPickerLike.keyStop(keyEvent("ArrowRight"), keyPickerLike.selectedStop);
+keyPickerLike.keyStop(keyEvent("ArrowRight"), keyPickerLike.selectedStop); // ties red at 52%
+assert.equal(selectedHex(keyPickerLike), "#808080");
+keyPickerLike.keyStop(keyEvent("ArrowRight"), keyPickerLike.selectedStop); // passes red
+assert.equal(selectedHex(keyPickerLike), "#808080");
+keyPickerLike.keyStop(keyEvent("ArrowRight"), keyPickerLike.selectedStop);
+assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ff0000 52%, #808080 54%, #ffffff 100%)");
+keyPickerLike.keyStop(keyEvent("ArrowLeft", true), keyPickerLike.selectedStop); // back past red
+assert.equal(selectedHex(keyPickerLike), "#808080");
+assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #808080 44%, #ff0000 52%, #ffffff 100%)");
+keyPickerLike.keyStop(keyEvent("ArrowRight", true), keyPickerLike.selectedStop);
+keyPickerLike.keyStop(keyEvent("ArrowLeft", true), keyPickerLike.selectedStop); // 54 -> 44 -> 54 -> 44
+for (let press = 0; press < 8; press += 1) keyPickerLike.keyStop(keyEvent("ArrowRight"), keyPickerLike.selectedStop);
+assert.equal(selectedHex(keyPickerLike), "#808080"); // tied with red at 52%, arrived from the left
+keyPickerLike.keyStop(keyEvent("ArrowLeft"), keyPickerLike.selectedStop);
+assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #808080 51%, #ff0000 52%, #ffffff 100%)");
+for (let press = 0; press < 20; press += 1) keyPickerLike.keyStop(keyEvent("ArrowRight", true), keyPickerLike.selectedStop);
+assert.equal(selectedHex(keyPickerLike), "#808080", "clamped at 100% and still selected");
+assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ff0000 52%, #ffffff 100%, #808080 100%)");
+assert.equal(keyEvents.filter((event) => event === "commit").length, 36);
+
+// Adding a stop where one already sits selects the new stop, not the existing one.
+const tiePickerLike = Object.create(GradientBro.prototype);
+Object.assign(tiePickerLike, {
+  mode: "gradient",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ff0000 50%, #ffffff 100%)"),
+  selectedStop: 0,
+  isStopSelected: true,
+  color: parseColor("#000000"),
+  hsva: { h: 0, s: 0, v: 0, a: 1 },
+  sync() {},
+  emit() {}
+});
+tiePickerLike.addStop();
+assert.equal(tiePickerLike.gradient.stops.length, 4);
+assert.equal(tiePickerLike.selectedStop, 2);
+tiePickerLike.applyColorInput("#00ff00");
+assert.equal(formatGradient(tiePickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ff0000 50%, #00ff00 50%, #ffffff 100%)");
+
 const removePickerLike = Object.create(GradientBro.prototype);
 const removeEvents = [];
 Object.assign(removePickerLike, {
