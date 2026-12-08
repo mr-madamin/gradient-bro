@@ -12,6 +12,7 @@ import type {
   GradientBroEvent,
   GradientBroHandler,
   GradientBroOptions,
+  GradientStop,
   HsvaColor,
   LinearGradient,
   OutputField,
@@ -175,7 +176,6 @@ export class GradientBro {
         const stops = [...this.gradient.stops];
         stops[this.selectedStop] = { ...stops[this.selectedStop], color: this.color };
         this.gradient = normalizeGradient({ ...this.gradient, stops });
-        this.selectedStop = this.findStopIndexByPosition(stops[this.selectedStop].position);
       }
       this.setColor(this.gradient.stops[this.selectedStop].color);
     }
@@ -429,6 +429,8 @@ export class GradientBro {
   }
 
   private renderStops(): void {
+    // Buttons are rebuilt on every sync, so carry keyboard focus over to the selected stop.
+    const hadFocus = this.elements.stops.contains(document.activeElement);
     this.elements.stops.innerHTML = "";
     this.gradient.stops.forEach((stop, index) => {
       const button = document.createElement("button");
@@ -451,6 +453,10 @@ export class GradientBro {
       button.addEventListener("keydown", (event) => this.keyStop(event, index));
       this.elements.stops.append(button);
     });
+    if (hadFocus) {
+      const selected = this.elements.stops.children[this.selectedStop] as HTMLButtonElement | undefined;
+      selected?.focus({ preventScroll: true });
+    }
   }
 
   private getGradientRailLabel(): string {
@@ -495,11 +501,10 @@ export class GradientBro {
   private setActiveColor(color: RgbaColor, hsva?: HsvaColor): void {
     this.setColor(color, hsva);
     if (this.mode === "gradient" && this.isStopSelected) {
+      // Only the color changes, so the stop order (and selectedStop) stays the same.
       const stops = [...this.gradient.stops];
-      const position = stops[this.selectedStop]?.position ?? 0;
       stops[this.selectedStop] = { ...stops[this.selectedStop], color };
       this.gradient = normalizeGradient({ ...this.gradient, stops });
-      this.selectedStop = this.findStopIndexByPosition(position);
     }
     this.sync();
   }
@@ -515,11 +520,7 @@ export class GradientBro {
   private addStop(): void {
     this.mode = "gradient";
     const position = 50;
-    this.gradient = normalizeGradient({
-      ...this.gradient,
-      stops: [...this.gradient.stops, { color: this.getGradientColorAt(position), position }]
-    });
-    this.selectedStop = this.findStopIndexByPosition(position);
+    this.selectedStop = this.placeStop({ color: this.getGradientColorAt(position), position });
     this.isStopSelected = true;
     this.setColor(this.gradient.stops[this.selectedStop].color);
     this.sync();
@@ -532,8 +533,7 @@ export class GradientBro {
     if (target instanceof Element && target.closest(`.${this.options.classPrefix}-gradient-stop`)) return;
     const position = this.getGradientPosition(event);
     this.mode = "gradient";
-    this.gradient = normalizeGradient({ ...this.gradient, stops: [...this.gradient.stops, { color: this.getGradientColorAt(position), position }] });
-    this.selectedStop = this.findStopIndexByPosition(position);
+    this.selectedStop = this.placeStop({ color: this.getGradientColorAt(position), position });
     this.isStopSelected = true;
     this.setColor(this.gradient.stops[this.selectedStop].color);
     this.sync();
@@ -590,11 +590,7 @@ export class GradientBro {
     const move = (pointer: PointerEvent) => {
       this.stopDeletePreview = this.gradient.stops.length > 2 && this.isOutsideGradientRail(pointer);
       this.elements.root.classList.toggle(`${this.options.classPrefix}-picker--delete-stop`, this.stopDeletePreview);
-      const position = this.getGradientPosition(pointer);
-      const stops = [...this.gradient.stops];
-      stops[this.selectedStop] = { ...stops[this.selectedStop], position };
-      this.gradient = normalizeGradient({ ...this.gradient, stops });
-      this.selectedStop = this.findStopIndexByPosition(position);
+      this.moveSelectedStop(this.getGradientPosition(pointer));
       this.sync();
       this.emit("change");
     };
@@ -663,10 +659,8 @@ export class GradientBro {
       this.removeStop();
       return;
     }
-    const stops = [...this.gradient.stops];
     const delta = event.key === "ArrowRight" ? step : -step;
-    stops[this.selectedStop] = { ...stops[this.selectedStop], position: stops[this.selectedStop].position + delta };
-    this.gradient = normalizeGradient({ ...this.gradient, stops });
+    this.moveSelectedStop(this.gradient.stops[this.selectedStop].position + delta);
     this.sync();
     this.emit("change");
     this.emit("commit");
@@ -785,17 +779,26 @@ export class GradientBro {
     if (event === "commit") this.options.onCommit?.(value, this);
   }
 
-  private findStopIndexByPosition(position: number): number {
-    let bestIndex = 0;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    this.gradient.stops.forEach((stop, index) => {
-      const distance = Math.abs(stop.position - position);
-      if (distance < bestDistance) {
-        bestIndex = index;
-        bestDistance = distance;
-      }
-    });
-    return bestIndex;
+  /**
+   * Inserts `stop` into the sorted gradient (replacing the stop at `replace`, if given) and returns its index.
+   * Among stops at the same position it goes last when `afterTies` is true and first otherwise, so a stop
+   * that moves onto a neighbour keeps going in the direction it was moving.
+   */
+  private placeStop(stop: GradientStop, replace = -1, afterTies = true): number {
+    const position = clamp(stop.position, 0, 100);
+    const stops = this.gradient.stops.filter((_, index) => index !== replace);
+    const index = stops.filter((other) => (afterTies ? other.position <= position : other.position < position)).length;
+    stops.splice(index, 0, { ...stop, position });
+    // `stops` is already sorted and Array#sort is stable, so normalizing keeps this order.
+    this.gradient = normalizeGradient({ ...this.gradient, stops });
+    return index;
+  }
+
+  private moveSelectedStop(position: number): void {
+    const stop = this.gradient.stops[this.selectedStop];
+    const next = clamp(position, 0, 100);
+    if (next === stop.position) return;
+    this.selectedStop = this.placeStop({ ...stop, position: next }, this.selectedStop, next > stop.position);
   }
 }
 
