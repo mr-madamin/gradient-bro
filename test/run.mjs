@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
 import { GradientBro, formatColor, formatGradient, parseColor, parseGradient } from "../dist/index.js";
 
 assert.equal(formatColor(parseColor("#abc"), "hex"), "#aabbcc");
@@ -374,10 +376,31 @@ assert.equal(classNames.has("gb-picker--delete-stop"), false);
 assert.deepEqual(dragMinimumStopsEvents, ["change", "commit"]);
 globalThis.window = originalWindow;
 
+// Package entry points, loaded the way consumers load them.
 assert.equal(typeof GradientBro, "function");
-assert.equal(existsSync("dist/index.js"), true);
-assert.equal(existsSync("dist/gradient-bro.umd.js"), true);
-assert.equal(existsSync("dist/index.d.ts"), true);
-assert.equal(existsSync("dist/gradient-bro.css"), true);
+
+const require = createRequire(import.meta.url);
+const cjs = require("gradient-bro"); // self-reference resolves through package.json "exports"
+assert.equal(typeof cjs.GradientBro, "function", "require() exposes the class");
+assert.equal(cjs.formatColor(cjs.parseColor("#abc")), "#aabbcc");
+assert.equal(typeof require("../dist/cjs/index.js").parseGradient, "function");
+assert.deepEqual(JSON.parse(readFileSync("dist/cjs/package.json", "utf8")), { type: "commonjs" });
+
+const esm = await import("gradient-bro");
+assert.equal(esm.GradientBro, GradientBro, "import resolves to the ESM build");
+
+for (const file of ["dist/gradient-bro.iife.js", "dist/gradient-bro.min.js"]) {
+  const sandbox = {};
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(readFileSync(file, "utf8"), sandbox);
+  const Global = sandbox.GradientBro;
+  assert.equal(typeof Global, "function", `${file} sets window.GradientBro to the class`);
+  assert.equal(Global.GradientBro, Global, `${file} keeps GradientBro.GradientBro working`);
+  assert.equal(Global.formatGradient(Global.parseGradient("linear-gradient(0.5turn, #000, #fff)")), "linear-gradient(180deg, #000000 0%, #ffffff 100%)");
+}
+
+for (const file of ["dist/index.d.ts", "dist/cjs/index.d.ts", "dist/gradient-bro.css", "dist/gradient-bro.min.js.map"]) {
+  assert.equal(existsSync(file), true, `${file} is built`);
+}
 
 console.log("All tests passed.");

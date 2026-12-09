@@ -3,17 +3,25 @@
   "version": "0.1.0",
   "description": "A zero-runtime-dependency vanilla JavaScript color picker with linear gradient support.",
   "type": "module",
-  "main": "./dist/gradient-bro.umd.js",
+  "main": "./dist/cjs/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/gradient-bro.min.js",
+  "jsdelivr": "./dist/gradient-bro.min.js",
   "style": "./dist/gradient-bro.css",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/gradient-bro.umd.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     },
-    "./style.css": "./dist/gradient-bro.css"
+    "./style.css": "./dist/gradient-bro.css",
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -21,7 +29,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc --emitDeclarationOnly && esbuild src/index.ts --bundle --format=esm --outfile=dist/index.js && esbuild src/index.ts --bundle --format=iife --global-name=GradientBro --outfile=dist/gradient-bro.umd.js && node scripts/copy-css.mjs",
+    "build": "node scripts/build.mjs",
     "test": "npm run build && node test/run.mjs",
     "prepublishOnly": "npm test",
     "preview": "python3 -m http.server 4173"
