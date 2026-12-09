@@ -18,6 +18,25 @@ A zero-runtime-dependency vanilla JavaScript color picker with linear gradient s
 npm install gradient-bro
 ```
 
+The package ships ESM (`import`), CommonJS (`require`), TypeScript types for both, and the stylesheet at `gradient-bro/style.css`:
+
+```js
+import { GradientBro } from "gradient-bro";
+import "gradient-bro/style.css"; // with a bundler that handles CSS imports
+
+const { GradientBro } = require("gradient-bro");
+```
+
+Without a build step, use the `<script>` build. It defines a global `GradientBro` class with the helpers attached (`GradientBro.parseColor`, `GradientBro.formatGradient`, ...):
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gradient-bro@0.1.0/dist/gradient-bro.css">
+<script src="https://cdn.jsdelivr.net/npm/gradient-bro@0.1.0/dist/gradient-bro.min.js"></script>
+<script>
+  const picker = new GradientBro("#picker");
+</script>
+```
+
 ## Usage
 
 ```html
