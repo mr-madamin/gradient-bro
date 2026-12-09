@@ -1,5 +1,5 @@
-import { clamp, formatColor, normalizeHue, parseAngle, parseColor, round } from "./color";
-import type { LinearGradient } from "./types";
+import { clamp, formatColor, normalizeHue, parseAngle, parseColor, round } from "./color.js";
+import type { LinearGradient } from "./types.js";
 
 const LINEAR_RE = /^linear-gradient\((.*)\)$/i;
 const ANGLE_UNIT_RE = /(?:deg|grad|rad|turn)$/i;

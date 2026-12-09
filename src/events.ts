@@ -1,4 +1,4 @@
-import type { GradientBroEvent, GradientBroHandler } from "./types";
+import type { GradientBroEvent, GradientBroHandler } from "./types.js";
 
 export class Emitter {
   private listeners = new Map<GradientBroEvent, Set<GradientBroHandler>>();

@@ -4,9 +4,9 @@ import {
   hsvaToRgba,
   parseColor,
   rgbaToHsva
-} from "./color";
-import { defaultGradient, formatGradient, gradientBackground, normalizeGradient, parseGradient } from "./gradient";
-import { Emitter } from "./events";
+} from "./color.js";
+import { defaultGradient, formatGradient, gradientBackground, normalizeGradient, parseGradient } from "./gradient.js";
+import { Emitter } from "./events.js";
 import type {
   ColorFormat,
   GradientBroEvent,
@@ -18,10 +18,10 @@ import type {
   OutputField,
   PickerMode,
   RgbaColor
-} from "./types";
+} from "./types.js";
 
-export { formatColor, parseColor } from "./color";
-export { formatGradient, parseGradient } from "./gradient";
+export { formatColor, parseColor } from "./color.js";
+export { formatGradient, parseGradient } from "./gradient.js";
 export type {
   ColorFormat,
   GradientBroEvent,
@@ -34,7 +34,7 @@ export type {
   OutputField,
   PickerMode,
   RgbaColor
-} from "./types";
+} from "./types.js";
 
 type FieldElements = Record<OutputField, HTMLInputElement | undefined>;
 

@@ -1,4 +1,4 @@
-import type { ColorFormat, HslaColor, HsvaColor, RgbaColor } from "./types";
+import type { ColorFormat, HslaColor, HsvaColor, RgbaColor } from "./types.js";
 
 const HEX_RE = /^#?([0-9a-f]{3,8})$/i;
 const RGB_RE = /^rgba?\((.+)\)$/i;
