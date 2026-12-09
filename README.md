@@ -171,6 +171,23 @@ Gradient Bro ships plain CSS and does not use Shadow DOM. Override stable classe
 }
 ```
 
+Variables can be set on `.gb-picker`, on `.gb-popover` (themes the trigger too), or on any ancestor such as `:root`.
+
+| Variable | Default | Used for |
+| --- | --- | --- |
+| `--gb-bg` | `#ffffff` | Picker and trigger background |
+| `--gb-text` | `#172033` | Text |
+| `--gb-muted` | `#697386` | Labels and copy icons |
+| `--gb-border` | `#d9dee8` | Borders |
+| `--gb-accent` | `#2563eb` | Focus rings, hover, sliders, selected stop |
+| `--gb-danger` | `#ef4444` | Stop about to be removed by dragging off the rail |
+| `--gb-input-bg` | same as `--gb-bg` | Text and number inputs |
+| `--gb-button-bg` | `--gb-bg` mixed with 4% `--gb-text` | Buttons |
+| `--gb-checker` | `#d7dce5` | Transparency checkerboard in the preview |
+| `--gb-radius` | `8px` | Corner radius |
+| `--gb-control-size` | `14px` | Saturation/brightness handle size |
+| `--gb-shadow` | `0 18px 45px rgba(17, 24, 39, 0.16)` | Picker shadow |
+
 ## Build
 
 ```sh
