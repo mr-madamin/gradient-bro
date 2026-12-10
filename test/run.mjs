@@ -362,6 +362,7 @@ Object.assign(dragMinimumStopsPickerLike, {
   }
 });
 dragMinimumStopsPickerLike.dragStop({
+  button: 0,
   clientX: 100,
   clientY: 10,
   preventDefault() {},
@@ -385,7 +386,15 @@ Object.assign(cancelPickerLike, dragMinimumStopsPickerLike, {
     cancelEvents.push(event);
   }
 });
-const pointer = (pointerId, clientX, clientY) => ({ pointerId, clientX, clientY, preventDefault() {}, stopPropagation() {} });
+const pointer = (pointerId, clientX, clientY, button = 0) => ({ pointerId, clientX, clientY, button, preventDefault() {}, stopPropagation() {} });
+cancelPickerLike.dragStop(pointer(1, 50, 10, 2), 1); // right-click doesn't start a drag
+assert.equal(pointerListeners.size, 0);
+assert.equal(cancelPickerLike.selectedStop, 1);
+cancelPickerLike.selectedStop = 0;
+cancelPickerLike.dragStop(pointer(1, 50, 10, 1), 1); // neither does middle-click
+assert.equal(pointerListeners.size, 0);
+assert.equal(cancelPickerLike.selectedStop, 0, "non-primary button doesn't select the stop");
+assert.deepEqual(cancelEvents, []);
 cancelPickerLike.dragStop(pointer(1, 50, 10), 1);
 pointerListeners.get("pointermove")(pointer(2, 0, 10)); // a second finger is ignored
 assert.equal(cancelPickerLike.gradient.stops[1].position, 50);
@@ -414,6 +423,9 @@ Object.assign(svPickerLike, {
     svEvents.push(event);
   }
 });
+svPickerLike.dragSv(pointer(1, 0, 100, 2)); // right-click: no color change, no drag
+assert.deepEqual(svEvents, []);
+assert.equal(pointerListeners.size, 0);
 svPickerLike.dragSv(pointer(1, 50, 50));
 pointerListeners.get("pointercancel")(pointer(1, 50, 50));
 assert.deepEqual(svEvents, ["change", "commit"]);

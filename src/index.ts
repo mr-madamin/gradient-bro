@@ -568,6 +568,7 @@ export class GradientBro {
   }
 
   private dragSv(event: PointerEvent): void {
+    if (event.button !== 0) return; // primary button / touch / pen tip only
     event.preventDefault();
     const move = (pointer: PointerEvent) => {
       const rect = this.elements.sv.getBoundingClientRect();
@@ -580,6 +581,7 @@ export class GradientBro {
   }
 
   private dragStop(event: PointerEvent, index: number): void {
+    if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     this.selectStop(index);
