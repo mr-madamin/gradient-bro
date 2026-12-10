@@ -108,6 +108,7 @@ export class GradientBro {
   private mode: PickerMode;
   private elements: Elements;
   private cleanups: Array<() => void> = [];
+  private endDrag?: () => void;
   private stopDeletePreview = false;
   private isOpen: boolean;
 
@@ -185,6 +186,7 @@ export class GradientBro {
 
   destroy(): void {
     const shouldEmitClose = this.isOpen;
+    this.endDrag?.();
     this.cleanups.forEach((cleanup) => cleanup());
     this.cleanups = [];
     this.elements.mount.remove();
@@ -573,14 +575,8 @@ export class GradientBro {
       const v = clamp(100 - ((pointer.clientY - rect.top) / rect.height) * 100, 0, 100);
       this.updateColor({ s, v });
     };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      this.emit("commit");
-    };
     move(event);
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up, { once: true });
+    this.trackPointer(event, move, () => this.emit("commit"));
   }
 
   private dragStop(event: PointerEvent, index: number): void {
@@ -594,19 +590,48 @@ export class GradientBro {
       this.sync();
       this.emit("change");
     };
-    const up = (pointer: PointerEvent) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+    this.trackPointer(event, move, (pointer, cancelled) => {
       this.stopDeletePreview = false;
       this.elements.root.classList.remove(`${this.options.classPrefix}-picker--delete-stop`);
-      if (this.gradient.stops.length > 2 && this.isOutsideGradientRail(pointer)) {
+      // A cancelled drag (touch turned into a scroll, OS gesture, ...) never removes the stop.
+      if (!cancelled && this.gradient.stops.length > 2 && this.isOutsideGradientRail(pointer)) {
         this.removeStop();
         return;
       }
+      this.sync();
       this.emit("commit");
+    });
+  }
+
+  // Follows one pointer until it is released or cancelled. Only one drag runs at a time, and
+  // destroy() ends it without calling `end`, so no events fire after the picker is gone.
+  private trackPointer(
+    start: PointerEvent,
+    move: (pointer: PointerEvent) => void,
+    end: (pointer: PointerEvent, cancelled: boolean) => void
+  ): void {
+    this.endDrag?.();
+    const id = start.pointerId;
+    const onMove = (pointer: PointerEvent) => {
+      if (pointer.pointerId === id) move(pointer);
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up, { once: true });
+    const finish = (pointer: PointerEvent, cancelled: boolean) => {
+      if (pointer.pointerId !== id) return;
+      stop();
+      end(pointer, cancelled);
+    };
+    const onUp = (pointer: PointerEvent) => finish(pointer, false);
+    const onCancel = (pointer: PointerEvent) => finish(pointer, true);
+    const stop = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      this.endDrag = undefined;
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    this.endDrag = stop;
   }
 
   private getGradientPosition(event: MouseEvent | PointerEvent): number {

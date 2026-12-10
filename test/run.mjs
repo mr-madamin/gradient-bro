@@ -374,6 +374,67 @@ assert.equal(formatGradient(dragMinimumStopsPickerLike.gradient), "linear-gradie
 assert.equal(dragMinimumStopsPickerLike.stopDeletePreview, false);
 assert.equal(classNames.has("gb-picker--delete-stop"), false);
 assert.deepEqual(dragMinimumStopsEvents, ["change", "commit"]);
+assert.equal(pointerListeners.size, 0, "drag listeners are removed on pointerup");
+
+// pointercancel ends a stop drag without removing the stop, even when it was dragged off the rail.
+const cancelEvents = [];
+const cancelPickerLike = Object.create(GradientBro.prototype);
+Object.assign(cancelPickerLike, dragMinimumStopsPickerLike, {
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ff0000 50%, #ffffff 100%)"),
+  emit(event) {
+    cancelEvents.push(event);
+  }
+});
+const pointer = (pointerId, clientX, clientY) => ({ pointerId, clientX, clientY, preventDefault() {}, stopPropagation() {} });
+cancelPickerLike.dragStop(pointer(1, 50, 10), 1);
+pointerListeners.get("pointermove")(pointer(2, 0, 10)); // a second finger is ignored
+assert.equal(cancelPickerLike.gradient.stops[1].position, 50);
+pointerListeners.get("pointerup")(pointer(2, 0, 10)); // and so is its release
+assert.equal(pointerListeners.size, 3, "drag keeps going after another pointer is released");
+pointerListeners.get("pointermove")(pointer(1, 60, 40));
+assert.equal(cancelPickerLike.stopDeletePreview, true);
+pointerListeners.get("pointercancel")(pointer(1, 60, 40));
+assert.equal(cancelPickerLike.gradient.stops.length, 3, "cancelled drag keeps the stop");
+assert.equal(cancelPickerLike.gradient.stops[1].position, 60);
+assert.equal(cancelPickerLike.stopDeletePreview, false);
+assert.equal(classNames.has("gb-picker--delete-stop"), false);
+assert.deepEqual(cancelEvents, ["change", "commit"]);
+assert.equal(pointerListeners.size, 0, "drag listeners are removed on pointercancel");
+
+// pointercancel commits a saturation/brightness drag.
+const svEvents = [];
+const svPickerLike = Object.create(GradientBro.prototype);
+Object.assign(svPickerLike, {
+  mode: "color",
+  color: parseColor("#ff0000"),
+  hsva: { h: 0, s: 100, v: 100, a: 1 },
+  elements: { sv: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) } },
+  sync() {},
+  emit(event) {
+    svEvents.push(event);
+  }
+});
+svPickerLike.dragSv(pointer(1, 50, 50));
+pointerListeners.get("pointercancel")(pointer(1, 50, 50));
+assert.deepEqual(svEvents, ["change", "commit"]);
+assert.equal(pointerListeners.size, 0);
+
+// destroy() during a drag removes the window listeners and fires nothing more.
+const destroyEvents = [];
+const destroyPickerLike = Object.create(GradientBro.prototype);
+Object.assign(destroyPickerLike, svPickerLike, {
+  cleanups: [],
+  isOpen: false,
+  emitter: { clear() {} },
+  emit(event) {
+    destroyEvents.push(event);
+  }
+});
+destroyPickerLike.elements = { ...svPickerLike.elements, mount: { remove() {} } };
+destroyPickerLike.dragSv(pointer(1, 10, 10));
+destroyPickerLike.destroy();
+assert.equal(pointerListeners.size, 0, "destroy removes drag listeners");
+assert.deepEqual(destroyEvents, ["change"]);
 globalThis.window = originalWindow;
 
 // Package entry points, loaded the way consumers load them.
