@@ -43,6 +43,12 @@ export interface GradientBroOptions {
   alpha?: boolean;
   eyedropper?: boolean;
   swatches?: string[];
+  /**
+   * Prefix for the generated class names (default `"gb"`, giving `.gb-picker`, `.gb-sv`, ...).
+   * The bundled stylesheet only targets `.gb-*`: with another prefix the picker is unstyled
+   * until you provide your own CSS, e.g. a copy of gradient-bro.css with `.gb-` renamed.
+   * Theme variables keep their `--gb-*` names either way.
+   */
   classPrefix?: string;
   inline?: boolean;
   onChange?: (value: string, instance: unknown) => void;

@@ -151,7 +151,7 @@ new GradientBro(container, {
   alpha: true,
   eyedropper: true,
   swatches: ["#ff4d6d", "#4d96ff"],
-  classPrefix: "gb",
+  classPrefix: "gb", // see "Custom class prefix" below
   inline: true,
   onChange(value, instance) {},
   onCommit(value, instance) {}
@@ -207,6 +207,16 @@ Variables can be set on `.gb-picker`, on `.gb-popover` (themes the trigger too),
 | `--gb-radius` | `8px` | Corner radius |
 | `--gb-control-size` | `14px` | Saturation/brightness handle size |
 | `--gb-shadow` | `0 18px 45px rgba(17, 24, 39, 0.16)` | Picker shadow |
+
+### Custom class prefix
+
+`classPrefix` changes the generated class names (`classPrefix: "my"` renders `.my-picker`, `.my-sv`, ...), but the bundled stylesheet only targets `.gb-*`. With another prefix the picker is unstyled until you ship a stylesheet for it, for example a copy with the selectors renamed:
+
+```sh
+sed 's/\.gb-/.my-/g' node_modules/gradient-bro/dist/gradient-bro.css > src/my-picker.css
+```
+
+Load that file instead of `gradient-bro/style.css`. The theme variables keep their `--gb-*` names.
 
 ## Build
 
