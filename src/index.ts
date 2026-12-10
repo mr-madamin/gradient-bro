@@ -47,7 +47,7 @@ type Elements = {
   sv: HTMLDivElement;
   svHandle: HTMLDivElement;
   hue: HTMLInputElement;
-  alpha: HTMLInputElement;
+  alpha?: HTMLInputElement;
   preview: HTMLDivElement;
   fields: FieldElements;
   copyButtons: NodeListOf<HTMLButtonElement>;
@@ -147,13 +147,13 @@ export class GradientBro {
   setValue(value: string | RgbaColor | LinearGradient): void {
     if (typeof value === "string" && value.trim().toLowerCase().startsWith("linear-gradient")) {
       this.mode = "gradient";
-      this.gradient = parseGradient(value);
+      this.gradient = this.acceptGradient(parseGradient(value));
       this.selectedStop = 0;
       this.isStopSelected = true;
       this.setColor(this.gradient.stops[0].color);
     } else if (typeof value === "object" && "stops" in value) {
       this.mode = "gradient";
-      this.gradient = normalizeGradient(value);
+      this.gradient = this.acceptGradient(normalizeGradient(value));
       this.selectedStop = 0;
       this.isStopSelected = true;
       this.setColor(this.gradient.stops[0].color);
@@ -206,13 +206,13 @@ export class GradientBro {
     if (!value) return;
     if (typeof value === "string" && value.trim().toLowerCase().startsWith("linear-gradient")) {
       this.mode = "gradient";
-      this.gradient = parseGradient(value);
+      this.gradient = this.acceptGradient(parseGradient(value));
       this.setColor(this.gradient.stops[0].color);
       return;
     }
     if (typeof value === "object" && "stops" in value) {
       this.mode = "gradient";
-      this.gradient = normalizeGradient(value);
+      this.gradient = this.acceptGradient(normalizeGradient(value));
       this.setColor(this.gradient.stops[0].color);
       return;
     }
@@ -258,7 +258,7 @@ export class GradientBro {
         <div class="${p}-preview" aria-label="Selected color preview"></div>
       </div>
       <label class="${p}-control"><span>Hue</span><input class="${p}-hue" type="range" min="0" max="${HUE_SLIDER_MAX}" value="0" aria-label="Hue"></label>
-      <label class="${p}-control"><span>Alpha</span><input class="${p}-alpha" type="range" min="0" max="100" value="100" aria-label="Alpha"></label>
+      ${this.options.alpha ? `<label class="${p}-control"><span>Alpha</span><input class="${p}-alpha" type="range" min="0" max="100" value="100" aria-label="Alpha"></label>` : ""}
       <div class="${p}-inputs">${fields}</div>
       <div class="${p}-actions"></div>
       <div class="${p}-swatches" aria-label="Color swatches"></div>
@@ -291,7 +291,7 @@ export class GradientBro {
       sv: root.querySelector<HTMLDivElement>(`.${p}-sv`)!,
       svHandle: root.querySelector<HTMLDivElement>(`.${p}-sv-handle`)!,
       hue: root.querySelector<HTMLInputElement>(`.${p}-hue`)!,
-      alpha: root.querySelector<HTMLInputElement>(`.${p}-alpha`)!,
+      alpha: root.querySelector<HTMLInputElement>(`.${p}-alpha`) ?? undefined,
       preview: root.querySelector<HTMLDivElement>(`.${p}-preview`)!,
       fields: {
         hex: root.querySelector<HTMLInputElement>(`.${p}-hex`) ?? undefined,
@@ -314,9 +314,12 @@ export class GradientBro {
 
   private bind(): void {
     this.listen(this.elements.hue, "input", () => this.updateColor({ h: Number(this.elements.hue.value) }));
-    this.listen(this.elements.alpha, "input", () => this.updateColor({ a: Number(this.elements.alpha.value) / 100 }));
     this.listen(this.elements.hue, "change", () => this.emit("commit"));
-    this.listen(this.elements.alpha, "change", () => this.emit("commit"));
+    const alpha = this.elements.alpha;
+    if (alpha) {
+      this.listen(alpha, "input", () => this.updateColor({ a: Number(alpha.value) / 100 }));
+      this.listen(alpha, "change", () => this.emit("commit"));
+    }
     if (this.elements.trigger) {
       this.listen(this.elements.trigger, "click", () => this.togglePopover());
       this.listen(document, "pointerdown", (event) => this.closePopoverOnOutside(event as PointerEvent));
@@ -411,7 +414,6 @@ export class GradientBro {
     this.elements.svHandle.style.left = `${hsva.s}%`;
     this.elements.svHandle.style.top = `${100 - hsva.v}%`;
     this.elements.hue.value = String(Math.round(hsva.h));
-    this.elements.alpha.value = String(Math.round(this.color.a * 100));
     this.elements.preview.style.background = formatColor(this.color, "css");
     if (this.elements.triggerSwatch) this.elements.triggerSwatch.style.background = this.getValue();
     if (this.elements.triggerValue) this.elements.triggerValue.textContent = this.getValue();
@@ -422,7 +424,11 @@ export class GradientBro {
     if (this.elements.fields.css) this.elements.fields.css.value = this.getValue();
     this.elements.angle.value = String(Math.round(this.gradient.angle));
     this.elements.hue.style.setProperty("--gb-hue", String(hsva.h));
-    this.elements.alpha.style.background = `linear-gradient(90deg, rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, 0), rgb(${this.color.r}, ${this.color.g}, ${this.color.b}))`;
+    if (this.elements.alpha) {
+      const { r, g, b } = this.color;
+      this.elements.alpha.value = String(Math.round(this.color.a * 100));
+      this.elements.alpha.style.background = `linear-gradient(90deg, rgba(${r}, ${g}, ${b}, 0), rgb(${r}, ${g}, ${b}))`;
+    }
     this.elements.sv.setAttribute("aria-valuetext", `saturation ${Math.round(hsva.s)}%, brightness ${Math.round(hsva.v)}%`);
     this.elements.gradientRail.style.background = gradientBackground(this.gradient);
     this.elements.gradientRail.setAttribute("aria-label", this.getGradientRailLabel());
@@ -489,8 +495,19 @@ export class GradientBro {
    * keeping the previous hue (and saturation) where RGB can't express them.
    */
   private setColor(color: RgbaColor, hsva: HsvaColor = this.hsvaFrom(color)): void {
-    this.color = color;
-    this.hsva = hsva;
+    if (this.options.alpha) {
+      this.color = color;
+      this.hsva = hsva;
+    } else {
+      this.color = { ...color, a: 1 };
+      this.hsva = { ...hsva, a: 1 };
+    }
+  }
+
+  /** With `alpha: false`, incoming gradients are made opaque too. */
+  private acceptGradient(gradient: LinearGradient): LinearGradient {
+    if (this.options.alpha) return gradient;
+    return { ...gradient, stops: gradient.stops.map((stop) => ({ ...stop, color: { ...stop.color, a: 1 } })) };
   }
 
   private hsvaFrom(color: RgbaColor): HsvaColor {
@@ -505,7 +522,7 @@ export class GradientBro {
     if (this.mode === "gradient" && this.isStopSelected) {
       // Only the color changes, so the stop order (and selectedStop) stays the same.
       const stops = [...this.gradient.stops];
-      stops[this.selectedStop] = { ...stops[this.selectedStop], color };
+      stops[this.selectedStop] = { ...stops[this.selectedStop], color: this.color };
       this.gradient = normalizeGradient({ ...this.gradient, stops });
     }
     this.sync();

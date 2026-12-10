@@ -38,7 +38,10 @@ for (const invalid of [
 assert.throws(() => parseColor({ r: Number.NaN, g: 0, b: 0, a: 1 }), Error);
 assert.throws(() => parseColor({ r: "1", g: 0, b: 0, a: 1 }), Error);
 
-const hueMaxPickerLike = Object.create(GradientBro.prototype);
+// Test doubles: real prototype methods over hand-written state, without rendering DOM.
+const createPickerLike = () => Object.assign(Object.create(GradientBro.prototype), { options: { alpha: true } });
+
+const hueMaxPickerLike = createPickerLike();
 const hueMaxEvents = [];
 Object.assign(hueMaxPickerLike, {
   mode: "color",
@@ -55,9 +58,9 @@ assert.notEqual(formatColor(hueMaxPickerLike.color, "hex"), "#ff0000");
 assert.deepEqual(hueMaxEvents, ["change"]);
 
 // Hue and saturation survive colors where RGB can't express them (black, white, grey).
-const huePreservePickerLike = Object.create(GradientBro.prototype);
+const huePreservePickerLike = createPickerLike();
 Object.assign(huePreservePickerLike, {
-  options: { format: "hex" },
+  options: { format: "hex", alpha: true },
   mode: "color",
   color: parseColor("#00aaff"),
   hsva: { h: 200, s: 100, v: 100, a: 1 },
@@ -83,11 +86,11 @@ huePreservePickerLike.setValue("#ff0000");
 assert.equal(huePreservePickerLike.hsva.h, 0);
 assert.equal(huePreservePickerLike.hsva.s, 100);
 
-const popoverPickerLike = Object.create(GradientBro.prototype);
+const popoverPickerLike = createPickerLike();
 const popoverEvents = [];
 const triggerAttributes = new Map([["aria-expanded", "false"]]);
 Object.assign(popoverPickerLike, {
-  options: { inline: false },
+  options: { inline: false, alpha: true },
   isOpen: false,
   elements: {
     root: { hidden: true },
@@ -111,10 +114,10 @@ assert.equal(popoverPickerLike.elements.root.hidden, true);
 assert.equal(triggerAttributes.get("aria-expanded"), "false");
 assert.deepEqual(popoverEvents, ["open", "close"]);
 
-const modePickerLike = Object.create(GradientBro.prototype);
+const modePickerLike = createPickerLike();
 const modeEvents = [];
 Object.assign(modePickerLike, {
-  options: { format: "hex" },
+  options: { format: "hex", alpha: true },
   mode: "color",
   gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ffffff 100%)"),
   selectedStop: 0,
@@ -136,11 +139,11 @@ modePickerLike.setMode("color");
 assert.deepEqual(modeEvents, ["change", "change"]);
 
 // HEX/RGB/HSL fields edit the selected stop in gradient mode instead of switching to color mode.
-const fieldPickerLike = Object.create(GradientBro.prototype);
+const fieldPickerLike = createPickerLike();
 const fieldEvents = [];
 let fieldSyncs = 0;
 Object.assign(fieldPickerLike, {
-  options: { format: "hex" },
+  options: { format: "hex", alpha: true },
   mode: "gradient",
   gradient: parseGradient("linear-gradient(90deg, #000000 0%, #808080 50%, #ffffff 100%)"),
   selectedStop: 1,
@@ -171,6 +174,37 @@ fieldPickerLike.mode = "color";
 fieldPickerLike.applyColorInput("rgb(255, 0, 0)");
 assert.equal(fieldPickerLike.getValue(), "#ff0000");
 
+// alpha: false keeps every color opaque, whichever way it comes in.
+const opaquePickerLike = createPickerLike();
+Object.assign(opaquePickerLike, {
+  options: { format: "rgb", alpha: false },
+  mode: "color",
+  gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ffffff 100%)"),
+  selectedStop: 0,
+  isStopSelected: true,
+  color: parseColor("#ff0000"),
+  hsva: { h: 0, s: 100, v: 100, a: 1 },
+  sync() {},
+  emit() {}
+});
+opaquePickerLike.setValue("rgba(0, 0, 255, 0.5)");
+assert.equal(opaquePickerLike.getValue(), "rgb(0, 0, 255)");
+assert.equal(opaquePickerLike.hsva.a, 1);
+opaquePickerLike.updateColor({ a: 0.25 });
+assert.equal(opaquePickerLike.getValue(), "rgb(0, 0, 255)");
+opaquePickerLike.applyColorInput("hsla(120, 100%, 50%, 0.1)");
+assert.equal(opaquePickerLike.getValue(), "rgb(0, 255, 0)");
+opaquePickerLike.setValue("linear-gradient(90deg, rgba(255, 0, 0, 0.2) 0%, rgba(0, 0, 255, 0.4) 100%)");
+assert.equal(opaquePickerLike.getValue(), "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)");
+assert.equal(opaquePickerLike.color.a, 1);
+opaquePickerLike.applyColorInput("rgba(0, 255, 0, 0.5)"); // edits the selected stop
+assert.equal(opaquePickerLike.getValue(), "linear-gradient(90deg, #00ff00 0%, #0000ff 100%)");
+opaquePickerLike.setValue({ type: "linear", angle: 45, stops: [
+  { color: { r: 0, g: 0, b: 0, a: 0 }, position: 0 },
+  { color: { r: 255, g: 255, b: 255, a: 0.5 }, position: 100 }
+] });
+assert.equal(opaquePickerLike.getValue(), "linear-gradient(45deg, #000000 0%, #ffffff 100%)");
+
 const gradient = parseGradient("linear-gradient(90deg, #000 0%, rgba(255, 255, 255, 0.5) 100%)");
 assert.equal(gradient.type, "linear");
 assert.equal(gradient.angle, 90);
@@ -191,7 +225,7 @@ assert.equal(formatGradient({ type: "linear", angle: -45, stops: gradient.stops 
 assert.throws(() => parseGradient("linear-gradient(abcdeg, #000, #fff)"), Error);
 assert.throws(() => formatGradient({ type: "linear", angle: Number.NaN, stops: gradient.stops }), Error);
 
-const pickerLike = Object.create(GradientBro.prototype);
+const pickerLike = createPickerLike();
 const emittedEvents = [];
 Object.assign(pickerLike, {
   mode: "gradient",
@@ -214,7 +248,7 @@ assert.deepEqual(emittedEvents, ["change", "commit"]);
 
 // Moving a stop with the keyboard keeps the same stop selected when it passes or ties a neighbour.
 const keyEvent = (key, shiftKey = false) => ({ key, shiftKey, preventDefault() {} });
-const keyPickerLike = Object.create(GradientBro.prototype);
+const keyPickerLike = createPickerLike();
 const keyEvents = [];
 Object.assign(keyPickerLike, {
   mode: "gradient",
@@ -251,7 +285,7 @@ assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #00
 assert.equal(keyEvents.filter((event) => event === "commit").length, 36);
 
 // Adding a stop where one already sits selects the new stop, not the existing one.
-const tiePickerLike = Object.create(GradientBro.prototype);
+const tiePickerLike = createPickerLike();
 Object.assign(tiePickerLike, {
   mode: "gradient",
   gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ff0000 50%, #ffffff 100%)"),
@@ -268,7 +302,7 @@ assert.equal(tiePickerLike.selectedStop, 2);
 tiePickerLike.applyColorInput("#00ff00");
 assert.equal(formatGradient(tiePickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ff0000 50%, #00ff00 50%, #ffffff 100%)");
 
-const removePickerLike = Object.create(GradientBro.prototype);
+const removePickerLike = createPickerLike();
 const removeEvents = [];
 Object.assign(removePickerLike, {
   mode: "gradient",
@@ -289,7 +323,7 @@ assert.equal(removePickerLike.selectedStop, 1);
 assert.deepEqual(removePickerLike.color, parseColor("#ffffff"));
 assert.deepEqual(removeEvents, ["change", "commit"]);
 
-const minimumStopsPickerLike = Object.create(GradientBro.prototype);
+const minimumStopsPickerLike = createPickerLike();
 const minimumStopsEvents = [];
 Object.assign(minimumStopsPickerLike, {
   mode: "gradient",
@@ -318,11 +352,11 @@ globalThis.window = {
     pointerListeners.delete(type);
   }
 };
-const dragMinimumStopsPickerLike = Object.create(GradientBro.prototype);
+const dragMinimumStopsPickerLike = createPickerLike();
 const dragMinimumStopsEvents = [];
 const classNames = new Set();
 Object.assign(dragMinimumStopsPickerLike, {
-  options: { classPrefix: "gb" },
+  options: { classPrefix: "gb", alpha: true },
   mode: "gradient",
   gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ffffff 100%)"),
   selectedStop: 1,
@@ -379,7 +413,7 @@ assert.equal(pointerListeners.size, 0, "drag listeners are removed on pointerup"
 
 // pointercancel ends a stop drag without removing the stop, even when it was dragged off the rail.
 const cancelEvents = [];
-const cancelPickerLike = Object.create(GradientBro.prototype);
+const cancelPickerLike = createPickerLike();
 Object.assign(cancelPickerLike, dragMinimumStopsPickerLike, {
   gradient: parseGradient("linear-gradient(90deg, #000000 0%, #ff0000 50%, #ffffff 100%)"),
   emit(event) {
@@ -412,7 +446,7 @@ assert.equal(pointerListeners.size, 0, "drag listeners are removed on pointercan
 
 // pointercancel commits a saturation/brightness drag.
 const svEvents = [];
-const svPickerLike = Object.create(GradientBro.prototype);
+const svPickerLike = createPickerLike();
 Object.assign(svPickerLike, {
   mode: "color",
   color: parseColor("#ff0000"),
@@ -433,7 +467,7 @@ assert.equal(pointerListeners.size, 0);
 
 // destroy() during a drag removes the window listeners and fires nothing more.
 const destroyEvents = [];
-const destroyPickerLike = Object.create(GradientBro.prototype);
+const destroyPickerLike = createPickerLike();
 Object.assign(destroyPickerLike, svPickerLike, {
   cleanups: [],
   isOpen: false,

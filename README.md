@@ -169,6 +169,7 @@ Exports include `GradientBro`, `parseColor`, `parseGradient`, `formatColor`, and
 
 - `HEX`, `RGB`, `HSL`, and `CSS` fields each include a copy icon and can be shown or hidden with `fields`.
 - The `CSS` field contains the full current value, including `linear-gradient(...)` in gradient mode.
+- Set `alpha: false` to hide the alpha slider and keep every color opaque. Translucent values passed in (`value`, `setValue`, typed into a field) have their alpha dropped.
 - The `Eyedropper` button appears only when enabled and the current browser supports `window.EyeDropper`.
 - Set `inline: false` to render a compact trigger that opens the picker as a popover. The popover closes on outside click, Escape, or trigger toggle.
 
