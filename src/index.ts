@@ -414,7 +414,7 @@ export class GradientBro {
     this.elements.svHandle.style.left = `${hsva.s}%`;
     this.elements.svHandle.style.top = `${100 - hsva.v}%`;
     this.elements.hue.value = String(Math.round(hsva.h));
-    this.elements.preview.style.background = formatColor(this.color, "css");
+    this.elements.preview.style.setProperty("--_gb-preview-color", formatColor(this.color, "css"));
     if (this.elements.triggerSwatch) this.elements.triggerSwatch.style.background = this.getValue();
     if (this.elements.triggerValue) this.elements.triggerValue.textContent = this.getValue();
     if (this.elements.trigger) this.elements.trigger.setAttribute("aria-label", `Open color picker, current value ${this.getValue()}`);
@@ -423,11 +423,10 @@ export class GradientBro {
     if (this.elements.fields.hsl) this.elements.fields.hsl.value = formatColor(this.color, "hsl");
     if (this.elements.fields.css) this.elements.fields.css.value = this.getValue();
     this.elements.angle.value = String(Math.round(this.gradient.angle));
-    this.elements.hue.style.setProperty("--gb-hue", String(hsva.h));
     if (this.elements.alpha) {
       const { r, g, b } = this.color;
       this.elements.alpha.value = String(Math.round(this.color.a * 100));
-      this.elements.alpha.style.background = `linear-gradient(90deg, rgba(${r}, ${g}, ${b}, 0), rgb(${r}, ${g}, ${b}))`;
+      this.elements.alpha.style.setProperty("--_gb-alpha-color", `rgb(${r}, ${g}, ${b})`);
     }
     this.elements.sv.setAttribute("aria-valuetext", `saturation ${Math.round(hsva.s)}%, brightness ${Math.round(hsva.v)}%`);
     this.elements.gradientRail.style.background = gradientBackground(this.gradient);

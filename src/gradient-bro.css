@@ -13,6 +13,7 @@
   --_gb-input-bg: var(--gb-input-bg, var(--_gb-bg));
   --_gb-button-bg: var(--gb-button-bg, color-mix(in srgb, var(--_gb-text) 4%, var(--_gb-bg)));
   --_gb-checker: var(--gb-checker, #d7dce5);
+  --_gb-checkerboard: repeating-conic-gradient(var(--_gb-checker) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
   --_gb-radius: var(--gb-radius, 8px);
   --_gb-control-size: var(--gb-control-size, 14px);
   --_gb-shadow: var(--gb-shadow, 0 18px 45px rgba(17, 24, 39, 0.16));
@@ -131,13 +132,10 @@
   min-height: 172px;
   border: 1px solid var(--_gb-border);
   border-radius: calc(var(--_gb-radius) - 2px);
-  background-image:
-    linear-gradient(45deg, var(--_gb-checker) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--_gb-checker) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--_gb-checker) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--_gb-checker) 75%);
-  background-size: 14px 14px;
-  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  /* --_gb-preview-color is set by the picker; the checkerboard shows through translucent colors. */
+  background:
+    linear-gradient(var(--_gb-preview-color, transparent), var(--_gb-preview-color, transparent)),
+    var(--_gb-checkerboard);
 }
 
 .gb-control,
@@ -156,15 +154,57 @@
   margin-top: 12px;
 }
 
+/* The range inputs draw their own track (the input's background) and thumb. */
 .gb-hue,
 .gb-alpha {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
   width: 100%;
-  accent-color: var(--_gb-accent);
+  height: 12px;
+  margin: 4px 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(17, 24, 39, 0.12);
+  cursor: pointer;
 }
 
 .gb-hue {
-  border-radius: 999px;
   background: linear-gradient(90deg, red, yellow, lime, cyan, blue, magenta, red);
+}
+
+.gb-alpha {
+  /* --_gb-alpha-color is the current color without alpha, set by the picker. */
+  background:
+    linear-gradient(90deg, transparent, var(--_gb-alpha-color, #000)),
+    var(--_gb-checkerboard);
+}
+
+.gb-hue::-webkit-slider-thumb,
+.gb-alpha::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.35), 0 1px 3px rgba(17, 24, 39, 0.35);
+}
+
+.gb-hue::-moz-range-thumb,
+.gb-alpha::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.35), 0 1px 3px rgba(17, 24, 39, 0.35);
+}
+
+.gb-hue::-moz-range-track,
+.gb-alpha::-moz-range-track {
+  background: transparent;
 }
 
 .gb-inputs {
