@@ -9,6 +9,8 @@ await rm("dist", { recursive: true, force: true });
 
 // Type declarations (tsconfig has emitDeclarationOnly).
 execFileSync(process.execPath, [require.resolve("typescript/bin/tsc")], { stdio: "inherit" });
+// src/global.ts is only the <script> build's entry; tsc type-checks it, but nothing imports its types.
+await rm("dist/global.d.ts");
 
 const common = { bundle: true, target: "es2020", logLevel: "info" };
 await Promise.all([
