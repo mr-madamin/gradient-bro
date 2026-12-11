@@ -477,8 +477,10 @@ export class GradientBro {
     return `Gradient stop ${this.selectedStop + 1} selected at ${Math.round(stop.position)}%.`;
   }
 
-  private updateColor(partial: Partial<HsvaColor>): void {
-    const next = { ...this.hsva, ...partial };
+  /** Returns false (and emits nothing) when the clamped result equals the current color. */
+  private updateColor(partial: Partial<HsvaColor>): boolean {
+    const previous = this.hsva;
+    const next = { ...previous, ...partial };
     const hsva: HsvaColor = {
       h: clamp(next.h, 0, 360),
       s: clamp(next.s, 0, 100),
@@ -486,7 +488,12 @@ export class GradientBro {
       a: clamp(next.a, 0, 1)
     };
     this.setActiveColor(hsvaToRgba(hsva), hsva);
+    const current = this.hsva; // setColor may have changed it (alpha: false)
+    if (current.h === previous.h && current.s === previous.s && current.v === previous.v && current.a === previous.a) {
+      return false;
+    }
     this.emit("change");
+    return true;
   }
 
   /**
@@ -590,10 +597,13 @@ export class GradientBro {
       const rect = this.elements.sv.getBoundingClientRect();
       const s = clamp(((pointer.clientX - rect.left) / rect.width) * 100, 0, 100);
       const v = clamp(100 - ((pointer.clientY - rect.top) / rect.height) * 100, 0, 100);
-      this.updateColor({ s, v });
+      if (this.updateColor({ s, v })) changed = true;
     };
+    let changed = false;
     move(event);
-    this.trackPointer(event, move, () => this.emit("commit"));
+    this.trackPointer(event, move, () => {
+      if (changed) this.emit("commit");
+    });
   }
 
   private dragStop(event: PointerEvent, index: number): void {
@@ -601,12 +611,16 @@ export class GradientBro {
     event.preventDefault();
     event.stopPropagation();
     this.selectStop(index);
+    let moved = false;
     const move = (pointer: PointerEvent) => {
       this.stopDeletePreview = this.gradient.stops.length > 2 && this.isOutsideGradientRail(pointer);
       this.elements.root.classList.toggle(`${this.options.classPrefix}-picker--delete-stop`, this.stopDeletePreview);
-      this.moveSelectedStop(this.getGradientPosition(pointer));
-      this.sync();
-      this.emit("change");
+      const changed = this.moveSelectedStop(this.getGradientPosition(pointer));
+      this.sync(); // the delete preview may have changed even if the stop didn't move
+      if (changed) {
+        moved = true;
+        this.emit("change");
+      }
     };
     this.trackPointer(event, move, (pointer, cancelled) => {
       this.stopDeletePreview = false;
@@ -617,7 +631,7 @@ export class GradientBro {
         return;
       }
       this.sync();
-      this.emit("commit");
+      if (moved) this.emit("commit");
     });
   }
 
@@ -682,15 +696,16 @@ export class GradientBro {
   }
 
   private keySv(event: KeyboardEvent): void {
-    const current = this.hsva;
+    const { s, v } = this.hsva;
     const step = event.shiftKey ? 10 : 1;
-    if (event.key === "ArrowRight") this.updateColor({ s: current.s + step });
-    else if (event.key === "ArrowLeft") this.updateColor({ s: current.s - step });
-    else if (event.key === "ArrowUp") this.updateColor({ v: current.v + step });
-    else if (event.key === "ArrowDown") this.updateColor({ v: current.v - step });
+    let partial: Partial<HsvaColor>;
+    if (event.key === "ArrowRight") partial = { s: s + step };
+    else if (event.key === "ArrowLeft") partial = { s: s - step };
+    else if (event.key === "ArrowUp") partial = { v: v + step };
+    else if (event.key === "ArrowDown") partial = { v: v - step };
     else return;
-    event.preventDefault();
-    this.emit("commit");
+    event.preventDefault(); // even at an edge, so the page doesn't scroll instead
+    if (this.updateColor(partial)) this.emit("commit");
   }
 
   private keyStop(event: KeyboardEvent, index: number): void {
@@ -703,7 +718,7 @@ export class GradientBro {
       return;
     }
     const delta = event.key === "ArrowRight" ? step : -step;
-    this.moveSelectedStop(this.gradient.stops[this.selectedStop].position + delta);
+    if (!this.moveSelectedStop(this.gradient.stops[this.selectedStop].position + delta)) return;
     this.sync();
     this.emit("change");
     this.emit("commit");
@@ -837,11 +852,13 @@ export class GradientBro {
     return index;
   }
 
-  private moveSelectedStop(position: number): void {
+  /** Returns false when the clamped position equals the current one. */
+  private moveSelectedStop(position: number): boolean {
     const stop = this.gradient.stops[this.selectedStop];
     const next = clamp(position, 0, 100);
-    if (next === stop.position) return;
+    if (next === stop.position) return false;
     this.selectedStop = this.placeStop({ ...stop, position: next }, this.selectedStop, next > stop.position);
+    return true;
   }
 }
 

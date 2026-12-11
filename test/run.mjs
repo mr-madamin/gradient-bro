@@ -279,10 +279,36 @@ for (let press = 0; press < 8; press += 1) keyPickerLike.keyStop(keyEvent("Arrow
 assert.equal(selectedHex(keyPickerLike), "#808080"); // tied with red at 52%, arrived from the left
 keyPickerLike.keyStop(keyEvent("ArrowLeft"), keyPickerLike.selectedStop);
 assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #808080 51%, #ff0000 52%, #ffffff 100%)");
+assert.equal(keyEvents.filter((event) => event === "commit").length, 16);
 for (let press = 0; press < 20; press += 1) keyPickerLike.keyStop(keyEvent("ArrowRight", true), keyPickerLike.selectedStop);
 assert.equal(selectedHex(keyPickerLike), "#808080", "clamped at 100% and still selected");
 assert.equal(formatGradient(keyPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ff0000 52%, #ffffff 100%, #808080 100%)");
-assert.equal(keyEvents.filter((event) => event === "commit").length, 36);
+// 51 -> 61 -> 71 -> 81 -> 91 -> 100 moves five times; the other 15 presses are no-ops.
+assert.equal(keyEvents.filter((event) => event === "commit").length, 21);
+assert.equal(keyEvents.filter((event) => event === "change").length, 21);
+let prevented = false;
+keyPickerLike.keyStop({ ...keyEvent("ArrowRight"), preventDefault() { prevented = true; } }, keyPickerLike.selectedStop);
+assert.equal(prevented, true, "arrow keys at the edge still don't scroll the page");
+assert.equal(keyEvents.length, 42);
+
+// Arrow keys on the saturation/brightness area at an edge change nothing and emit nothing.
+const svKeyEvents = [];
+const svKeyPickerLike = createPickerLike();
+Object.assign(svKeyPickerLike, {
+  mode: "color",
+  color: parseColor("#ff0000"),
+  hsva: { h: 0, s: 100, v: 100, a: 1 },
+  sync() {},
+  emit(event) {
+    svKeyEvents.push(event);
+  }
+});
+svKeyPickerLike.keySv(keyEvent("ArrowRight"));
+svKeyPickerLike.keySv(keyEvent("ArrowUp", true));
+assert.deepEqual(svKeyEvents, []);
+svKeyPickerLike.keySv(keyEvent("ArrowLeft"));
+assert.deepEqual(svKeyEvents, ["change", "commit"]);
+assert.equal(svKeyPickerLike.hsva.s, 99);
 
 // Adding a stop where one already sits selects the new stop, not the existing one.
 const tiePickerLike = createPickerLike();
@@ -408,7 +434,7 @@ assert.equal(dragMinimumStopsPickerLike.gradient.stops.length, 2);
 assert.equal(formatGradient(dragMinimumStopsPickerLike.gradient), "linear-gradient(90deg, #000000 0%, #ffffff 100%)");
 assert.equal(dragMinimumStopsPickerLike.stopDeletePreview, false);
 assert.equal(classNames.has("gb-picker--delete-stop"), false);
-assert.deepEqual(dragMinimumStopsEvents, ["change", "commit"]);
+assert.deepEqual(dragMinimumStopsEvents, [], "the stop never left 100%, so nothing changed");
 assert.equal(pointerListeners.size, 0, "drag listeners are removed on pointerup");
 
 // pointercancel ends a stop drag without removing the stop, even when it was dragged off the rail.
