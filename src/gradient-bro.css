@@ -88,6 +88,17 @@
   width: min(320px, calc(100vw - 32px));
 }
 
+/* Set when opening, if the default placement would run off the viewport. */
+.gb-picker--align-end {
+  left: auto;
+  right: 0;
+}
+
+.gb-picker--above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
 .gb-picker *,
 .gb-picker *::before,
 .gb-picker *::after {

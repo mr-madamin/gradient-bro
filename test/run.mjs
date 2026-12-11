@@ -89,12 +89,49 @@ assert.equal(huePreservePickerLike.hsva.s, 100);
 const popoverPickerLike = createPickerLike();
 const popoverEvents = [];
 const triggerAttributes = new Map([["aria-expanded", "false"]]);
+// Popover placement: the picker measures itself against the trigger and the viewport.
+const viewport = (clientWidth, clientHeight) => {
+  globalThis.document = { documentElement: { clientWidth, clientHeight } };
+};
+const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+const pickerRoot = (trigger, classes = new Set()) => ({
+  hidden: true,
+  classes,
+  classList: {
+    add: (name) => classes.add(name),
+    remove: (...names) => names.forEach((name) => classes.delete(name))
+  },
+  // Where the default placement puts it: 8px below the trigger, left-aligned, 320 x 500.
+  getBoundingClientRect: () => rect(trigger.left, trigger.bottom + 8, 320, 500)
+});
+const placement = (trigger, width, height) => {
+  viewport(width, height);
+  const picker = createPickerLike();
+  const root = pickerRoot(trigger, new Set(["gb-picker--above"])); // stale class from a previous open
+  Object.assign(picker, {
+    options: { classPrefix: "gb", alpha: true },
+    elements: { root, trigger: { getBoundingClientRect: () => trigger } }
+  });
+  picker.placePopover();
+  return [...root.classes].sort();
+};
+assert.deepEqual(placement(rect(16, 16, 120, 38), 1000, 800), [], "room below and to the right");
+assert.deepEqual(placement(rect(860, 16, 120, 38), 1000, 800), ["gb-picker--align-end"], "near the right edge");
+assert.deepEqual(placement(rect(16, 700, 120, 38), 1000, 800), ["gb-picker--above"], "near the bottom");
+assert.deepEqual(placement(rect(860, 700, 120, 38), 1000, 800), ["gb-picker--above", "gb-picker--align-end"]);
+assert.deepEqual(placement(rect(16, 300, 120, 38), 1000, 600), [], "no room above either: stays below");
+assert.deepEqual(placement(rect(16, 16, 120, 38), 340, 800), [], "fits a narrow viewport as is");
+assert.deepEqual(placement(rect(16, 16, 200, 38), 300, 800), [], "overflows either way: left-aligned overflows less");
+
+const popoverTrigger = rect(16, 16, 120, 38);
+viewport(1000, 800);
 Object.assign(popoverPickerLike, {
-  options: { inline: false, alpha: true },
+  options: { inline: false, alpha: true, classPrefix: "gb" },
   isOpen: false,
   elements: {
-    root: { hidden: true },
+    root: pickerRoot(popoverTrigger),
     trigger: {
+      getBoundingClientRect: () => popoverTrigger,
       setAttribute(name, value) {
         triggerAttributes.set(name, value);
       }
@@ -113,6 +150,7 @@ assert.equal(popoverPickerLike.isOpen, false);
 assert.equal(popoverPickerLike.elements.root.hidden, true);
 assert.equal(triggerAttributes.get("aria-expanded"), "false");
 assert.deepEqual(popoverEvents, ["open", "close"]);
+delete globalThis.document;
 
 const modePickerLike = createPickerLike();
 const modeEvents = [];

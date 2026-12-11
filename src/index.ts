@@ -380,8 +380,31 @@ export class GradientBro {
     if (this.options.inline || this.isOpen) return;
     this.isOpen = true;
     this.elements.root.hidden = false;
+    this.placePopover();
     this.elements.trigger?.setAttribute("aria-expanded", "true");
     this.emit("open");
+  }
+
+  /**
+   * Opens below the trigger, left-aligned, unless that runs off the viewport: then it aligns to
+   * the trigger's right edge and/or opens above, when that fits better.
+   */
+  private placePopover(): void {
+    const p = this.options.classPrefix;
+    const { root, trigger } = this.elements;
+    if (!trigger) return;
+    root.classList.remove(`${p}-picker--align-end`, `${p}-picker--above`);
+    const anchor = trigger.getBoundingClientRect();
+    const picker = root.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const gap = picker.top - anchor.bottom;
+
+    const overflowRight = picker.right - clientWidth;
+    const overflowLeftIfEnd = picker.width - anchor.right;
+    if (overflowRight > 0 && overflowLeftIfEnd < overflowRight) root.classList.add(`${p}-picker--align-end`);
+
+    const fitsAbove = anchor.top - gap - picker.height >= 0;
+    if (picker.bottom > clientHeight && fitsAbove) root.classList.add(`${p}-picker--above`);
   }
 
   private closePopover(): void {

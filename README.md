@@ -171,7 +171,7 @@ Exports include `GradientBro`, `parseColor`, `parseGradient`, `formatColor`, and
 - The `CSS` field contains the full current value, including `linear-gradient(...)` in gradient mode.
 - Set `alpha: false` to hide the alpha slider and keep every color opaque. Translucent values passed in (`value`, `setValue`, typed into a field) have their alpha dropped.
 - The `Eyedropper` button appears only when enabled and the current browser supports `window.EyeDropper`.
-- Set `inline: false` to render a compact trigger that opens the picker as a popover. The popover closes on outside click, Escape, or trigger toggle.
+- Set `inline: false` to render a compact trigger that opens the picker as a popover. The popover closes on outside click, Escape, or trigger toggle. It opens below the trigger, and flips to the trigger's right edge or above it when it would otherwise run off the screen.
 
 ## Examples
 
