@@ -32,7 +32,7 @@
     "build": "node scripts/build.mjs",
     "test": "npm run build && node test/run.mjs",
     "prepublishOnly": "npm test",
-    "preview": "python3 -m http.server 4173"
+    "preview": "npm run build && node scripts/preview.mjs"
   },
   "keywords": [
     "color-picker",
