@@ -1,3 +1,5 @@
+import type { GradientBro } from "./index.js";
+
 export type ColorFormat = "hex" | "rgb" | "hsl" | "css";
 export type OutputField = "hex" | "rgb" | "hsl" | "css";
 export type PickerMode = "color" | "gradient";
@@ -51,8 +53,8 @@ export interface GradientBroOptions {
    */
   classPrefix?: string;
   inline?: boolean;
-  onChange?: (value: string, instance: unknown) => void;
-  onCommit?: (value: string, instance: unknown) => void;
+  onChange?: (value: string, instance: GradientBro) => void;
+  onCommit?: (value: string, instance: GradientBro) => void;
 }
 
-export type GradientBroHandler = (value: string, instance: unknown) => void;
+export type GradientBroHandler = (value: string, instance: GradientBro) => void;

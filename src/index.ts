@@ -8,7 +8,6 @@ import {
 import { defaultGradient, formatGradient, gradientBackground, normalizeGradient, parseGradient } from "./gradient.js";
 import { Emitter } from "./events.js";
 import type {
-  ColorFormat,
   GradientBroEvent,
   GradientBroHandler,
   GradientBroOptions,

@@ -1,3 +1,4 @@
+import type { GradientBro } from "./index.js";
 import type { GradientBroEvent, GradientBroHandler } from "./types.js";
 
 export class Emitter {
@@ -13,7 +14,7 @@ export class Emitter {
     this.listeners.get(event)?.delete(handler);
   }
 
-  emit(event: GradientBroEvent, value: string, instance: unknown): void {
+  emit(event: GradientBroEvent, value: string, instance: GradientBro): void {
     this.listeners.get(event)?.forEach((handler) => handler(value, instance));
   }
 
