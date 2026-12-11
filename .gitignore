@@ -73,13 +73,7 @@ typings/
 # Serverless directories
 .serverless
 
-# Dependencies
-/node_modules
-
-# Testing
-/coverage
-
-# Production
+# Build output
 /dist
 
 # misc
