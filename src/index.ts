@@ -108,6 +108,7 @@ export class GradientBro {
   private elements: Elements;
   private cleanups: Array<() => void> = [];
   private endDrag?: () => void;
+  private stopTrackingPopover?: () => void;
   private stopDeletePreview = false;
   private isOpen: boolean;
 
@@ -186,6 +187,7 @@ export class GradientBro {
   destroy(): void {
     const shouldEmitClose = this.isOpen;
     this.endDrag?.();
+    this.stopTrackingPopover?.();
     this.cleanups.forEach((cleanup) => cleanup());
     this.cleanups = [];
     this.elements.mount.remove();
@@ -380,8 +382,36 @@ export class GradientBro {
     this.isOpen = true;
     this.elements.root.hidden = false;
     this.placePopover();
+    this.trackPopover();
     this.elements.trigger?.setAttribute("aria-expanded", "true");
     this.emit("open");
+  }
+
+  /**
+   * While open, re-places the popover when the page scrolls (in any scroll container), the
+   * window resizes, or the picker changes size (e.g. the gradient panel appears). At most once
+   * per frame.
+   */
+  private trackPopover(): void {
+    let frame = 0;
+    const update = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        this.placePopover();
+      });
+    };
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, { capture: true, passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+    observer?.observe(this.elements.root);
+    this.stopTrackingPopover = () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, { capture: true });
+      observer?.disconnect();
+      this.stopTrackingPopover = undefined;
+    };
   }
 
   /**
@@ -409,6 +439,7 @@ export class GradientBro {
   private closePopover(): void {
     if (this.options.inline || !this.isOpen) return;
     this.isOpen = false;
+    this.stopTrackingPopover?.();
     this.elements.root.hidden = true;
     this.elements.trigger?.setAttribute("aria-expanded", "false");
     this.emit("close");

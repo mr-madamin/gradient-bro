@@ -141,15 +141,96 @@ Object.assign(popoverPickerLike, {
     popoverEvents.push(event);
   }
 });
+// Browser stubs for tracking the open popover: window listeners, animation frames, ResizeObserver.
+const windowListeners = new Map();
+globalThis.window = {
+  addEventListener: (type, listener) => windowListeners.set(type, listener),
+  removeEventListener: (type, listener) => {
+    if (windowListeners.get(type) === listener) windowListeners.delete(type);
+  }
+};
+let frames = new Map();
+let nextFrame = 1;
+globalThis.requestAnimationFrame = (callback) => {
+  frames.set(nextFrame, callback);
+  return nextFrame++;
+};
+globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+const runFrames = () => {
+  const pending = frames;
+  frames = new Map();
+  pending.forEach((callback) => callback());
+};
+const observers = [];
+globalThis.ResizeObserver = class {
+  constructor(callback) {
+    this.callback = callback;
+    this.targets = new Set();
+    observers.push(this);
+  }
+  observe(target) {
+    this.targets.add(target);
+  }
+  disconnect() {
+    this.targets.clear();
+  }
+};
+
 popoverPickerLike.openPopover();
 assert.equal(popoverPickerLike.isOpen, true);
 assert.equal(popoverPickerLike.elements.root.hidden, false);
 assert.equal(triggerAttributes.get("aria-expanded"), "true");
+const popoverRoot = popoverPickerLike.elements.root;
+assert.deepEqual([...windowListeners.keys()].sort(), ["resize", "scroll"]);
+assert.equal(observers.at(-1).targets.has(popoverRoot), true);
+
+// Scrolled so the trigger sits near the bottom: re-placed above, once per frame.
+Object.assign(popoverTrigger, rect(16, 700, 120, 38));
+windowListeners.get("scroll")();
+windowListeners.get("scroll")();
+assert.equal(frames.size, 1, "updates are batched per frame");
+assert.deepEqual([...popoverRoot.classes], []);
+runFrames();
+assert.deepEqual([...popoverRoot.classes], ["gb-picker--above"]);
+// Back near the top, noticed through the picker resizing.
+Object.assign(popoverTrigger, rect(16, 16, 120, 38));
+observers.at(-1).callback();
+runFrames();
+assert.deepEqual([...popoverRoot.classes], []);
+// The window narrows until a trigger on the right side has no room for a left-aligned picker.
+Object.assign(popoverTrigger, rect(500, 16, 120, 38));
+viewport(1000, 800);
+windowListeners.get("resize")();
+runFrames();
+assert.deepEqual([...popoverRoot.classes], []);
+viewport(700, 800);
+windowListeners.get("resize")();
+runFrames();
+assert.deepEqual([...popoverRoot.classes], ["gb-picker--align-end"]);
+
+windowListeners.get("scroll")(); // pending when the popover closes
 popoverPickerLike.closePopover();
 assert.equal(popoverPickerLike.isOpen, false);
 assert.equal(popoverPickerLike.elements.root.hidden, true);
 assert.equal(triggerAttributes.get("aria-expanded"), "false");
 assert.deepEqual(popoverEvents, ["open", "close"]);
+assert.equal(windowListeners.size, 0, "close stops tracking");
+assert.equal(observers.at(-1).targets.size, 0);
+assert.equal(frames.size, 0, "close cancels a pending update");
+
+// destroy() while open stops tracking too.
+popoverPickerLike.openPopover();
+assert.equal(windowListeners.size, 2);
+Object.assign(popoverPickerLike, { cleanups: [], emitter: { clear() {} } });
+popoverPickerLike.elements.mount = { remove() {} };
+popoverPickerLike.destroy();
+assert.equal(windowListeners.size, 0, "destroy stops tracking");
+assert.equal(observers.at(-1).targets.size, 0);
+
+delete globalThis.window;
+delete globalThis.requestAnimationFrame;
+delete globalThis.cancelAnimationFrame;
+delete globalThis.ResizeObserver;
 delete globalThis.document;
 
 const modePickerLike = createPickerLike();
